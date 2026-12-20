@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#3B2F1E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Semoga Berkah</title>
+<link rel="icon" type="image/svg+xml" href="public/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="public/favicon-32.png">
+<link rel="apple-touch-icon" href="public/apple-touch-icon.png">
+<style>
+  html,body{margin:0;height:100%;background:#E8F5E0;overflow:hidden;}
+  iframe{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0;display:block;}
+  #cadangan{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;
+    font-family:system-ui,sans-serif;color:#12332B;padding:24px;}
+  #cadangan a{display:inline-block;margin-top:12px;padding:12px 20px;border-radius:12px;background:#1F9D77;color:#fff;text-decoration:none;font-weight:700;}
+</style>
+</head>
+<body>
+<iframe id="app" src="https://semoga-berkah-app.hsansstore.workers.dev/" title="Giling Padi Semoga Berkah"
+  allow="clipboard-write; fullscreen; camera; geolocation" referrerpolicy="same-origin"></iframe>
+<div id="cadangan"><div>Aplikasi tidak bisa dimuat di halaman ini.<br>
+  <a href="https://semoga-berkah-app.hsansstore.workers.dev/">Buka aplikasi</a></div></div>
+<script>
+  var f=document.getElementById('app'), ok=false;
+  f.addEventListener('load',function(){ok=true;});
+  setTimeout(function(){ if(!ok){ f.style.display='none'; document.getElementById('cadangan').style.display='flex'; } },15000);
+</script>
+</body>
+</html>

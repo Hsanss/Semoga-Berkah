@@ -1,0 +1,16 @@
+{
+  "name": "semoga-berkah",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Semoga Berkah — jasa giling padi & kasir minimarket (Cloudflare Workers + D1)",
+  "type": "module",
+  "scripts": {
+    "build": "python3 tools/build.py",
+    "test": "node --test --test-force-exit tests/*.test.js",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler d1 migrations apply DB --remote && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
