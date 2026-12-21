@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8A020"/><stop offset="1" stop-color="#3D7A3A"/></linearGradient></defs>
+<rect width="64" height="64" rx="16" fill="url(#g)"/>
+<g fill="#FFF8E6" stroke="none">
+<path d="M32 12c3.2 3.4 3.2 8 0 11.4-3.2-3.4-3.2-8 0-11.4z"/>
+<path d="M32 25c3.2 3.4 3.2 8 0 11.4-3.2-3.4-3.2-8 0-11.4z"/>
+<path d="M30.6 20.5c-3.6.3-6.6-1.6-7.7-5.2 3.6-.3 6.6 1.6 7.7 5.2z"/>
+<path d="M33.4 20.5c3.6.3 6.6-1.6 7.7-5.2-3.6-.3-6.6 1.6-7.7 5.2z"/>
+<path d="M30.6 33.5c-3.6.3-6.6-1.6-7.7-5.2 3.6-.3 6.6 1.6 7.7 5.2z"/>
+<path d="M33.4 33.5c3.6.3 6.6-1.6 7.7-5.2-3.6-.3-6.6 1.6-7.7 5.2z"/>
+</g>
+<path d="M32 36v16" stroke="#FFF8E6" stroke-width="3" stroke-linecap="round"/>
+<path d="M32 46c-4 0-7.5-2-9-5.5M32 46c4 0 7.5-2 9-5.5" stroke="#FFF8E6" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+</svg>
