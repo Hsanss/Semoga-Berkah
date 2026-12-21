@@ -2372,7 +2372,15 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
 .gs-stat-row .stat-value{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:900px){.gs-stat-row{gap:10px}.gs-stat-row .stat-card{padding:14px 12px}.gs-stat-row .stat-value{font-size:17px}}
 @media(max-width:600px){.gs-stat-row{gap:7px}.gs-stat-row .stat-card{padding:10px 8px;border-radius:14px}.gs-stat-row .stat-label{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gs-stat-row .stat-label .hint{display:none}.gs-stat-row .stat-value{font-size:14px}}
-@media(max-width:480px){.gs-stat-row{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:600px){
+  /* HP: ringkasan giling = baris horizontal (label kiri, angka kanan), satu kartu per baris */
+  .gs-stat-row{grid-template-columns:1fr!important;gap:8px}
+  .gs-stat-row .stat-card{display:flex!important;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px!important;border-radius:14px;min-height:0}
+  .gs-stat-row .stat-card:hover{transform:none}
+  .gs-stat-row .stat-label{margin:0!important;font-size:13px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}
+  .gs-stat-row .stat-label .hint{display:none}
+  .gs-stat-row .stat-value{margin:0!important;font-size:18px!important;text-align:right;flex:0 0 auto;max-width:62%}
+}
 @media(max-width:380px){.gs-stat-row .stat-value{font-size:12.5px}}
 #panel-giling table th,#panel-riwayat table th,#panel-piutang table th,#panel-riwayat table td,#panel-piutang table td{white-space:nowrap}
 .seg{display:inline-flex;background:var(--surface2,#eef6f1);border:1.5px solid var(--line,#cfe5da);border-radius:11px;padding:3px;gap:2px;flex:0 0 auto}
