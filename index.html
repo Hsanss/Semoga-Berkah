@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <script>/* Layar lebar (komputer/tablet): tampilkan rancangan HP di tengah, bukan tampilan komputer lama */
-if(window.top===window.self&&window.innerWidth>768){
+if(window.top===window.self&&Math.min(window.innerWidth,screen.width)>768){   /* screen.width: di HP innerWidth masih 980 sebelum meta viewport terbaca */
   window.stop();
   document.documentElement.innerHTML='<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex"><meta name="theme-color" content="#17805f"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="favicon.svg"><title>Semoga Berkah</title><style>html,body{margin:0;height:100%;overflow:hidden;background:#0f2a22}body{display:flex;align-items:center;justify-content:center}.hp{width:414px;height:min(884px,calc(100% - 16px));box-sizing:border-box;padding:10px;border:2px solid #333;border-radius:40px;background:#000}iframe{display:block;width:100%;height:100%;border:0;border-radius:30px;background:#e8f5f0}@media(max-width:768px){.hp{width:100%;height:100%;padding:0;border:0;border-radius:0}iframe{border-radius:0}}</style></head><body><div class="hp"><iframe title="Semoga Berkah" allow="camera; microphone; geolocation; clipboard-read; clipboard-write; fullscreen; web-share"></iframe></div></body>';
   /* ajakan pasang dari browser datang ke halaman luar: teruskan ke aplikasi di dalam */
@@ -26229,7 +26229,7 @@ window.addEventListener('load', function(){
   var tempat = document.querySelector('#panel-akunsaya .as-pw'), t = document.createElement('button');
   t.type = 'button'; t.id = 'pwa-pasang'; t.className = 'btn secondary'; t.title = 'Download Aplikasi'; t.setAttribute('aria-label', 'Download Aplikasi'); t.textContent = 'Download Aplikasi';
   if(tempat) tempat.insertBefore(t, tempat.firstChild);
-  function atur(){ t.classList.toggle('ada', !terpasang && (hp || !!ajakan)); }
+  function atur(){ t.classList.toggle('ada', !terpasang); }
   window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); ajakan = e; atur(); });
   window.__terimaAjakan = function(e){ ajakan = e; atur(); };   /* dari bingkai layar lebar */
   try { if(window.top !== window && window.top.__ajakan) ajakan = window.top.__ajakan; } catch(e){}
@@ -26237,7 +26237,9 @@ window.addEventListener('load', function(){
   t.onclick = function(){
     if(ajakan){ var a = ajakan; ajakan = null; a.prompt(); return; }
     var o = document.createElement('div'); o.id = 'pwa-cara';
-    o.innerHTML = '<div><h4>Pasang di ' + (iphone ? 'iPhone' : 'HP Android') + '</h4><ol>' + (iphone
+    o.innerHTML = '<div><h4>' + (iphone ? 'Pasang di iPhone' : hp ? 'Pasang di HP Android' : 'Download Aplikasi') + '</h4><ol>' + (!hp
+      ? '<li>Di HP, buka <b>hsanss.github.io/Semoga-Berkah</b><br>(Android: <b>Chrome</b>, iPhone: <b>Safari</b>)</li><li>Login, lalu buka <b>Pengaturan \u203A Akun Saya</b></li><li>Tekan ikon download ini</li><li>Di komputer: buka link yang sama di <b>Chrome</b> atau <b>Edge</b>, lalu tekan ikon ini</li>'
+      : iphone
       ? '<li>Buka halaman ini di <b>Safari</b></li><li>Tekan tombol <b>Bagikan</b></li><li>Pilih <b>Tambah ke Layar Utama</b></li><li>Tekan <b>Tambah</b></li>'
       : '<li>Buka halaman ini di <b>Chrome</b></li><li>Tekan <b>\u22EE</b> di kanan atas</li><li>Pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b></li>') + '</ol><button type="button" class="btn">Mengerti</button></div>';
     o.onclick = function(e){ if(e.target === o || e.target.closest('button')) o.remove(); };
@@ -26248,7 +26250,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-013103', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-014325', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
