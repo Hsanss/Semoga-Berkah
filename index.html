@@ -8226,21 +8226,21 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       if(emptyNote) emptyNote.style.display='none';
       cartItems.innerHTML = keranjangPOS.map(item=>{
         const b = masterBarang.find(x=>x.barcode === item.barcode);
-        const harga = b ? (modeHarga === 'jual2' ? b.jual2 : b.jual1) : 0;
+        const harga = item.digital ? item.harga : b ? (modeHarga === 'jual2' ? b.jual2 : b.jual1) : 0;
         const s = harga * item.qty;
         subtotal += s;
         return '<div class="pos-cart-item">' +
           '<div class="pos-cart-info">' +
             '<div class="pos-cart-nama">' + item.nama + '</div>' +
-            '<div class="pos-cart-harga-unit">' + fmtRp(harga) + ' / ' + (b ? b.satuan : 'pcs') + '</div>' +
+            '<div class="pos-cart-harga-unit">' + (item.digital ? item.digital.no.replace(/(\d{4})(?=\d)/g, '$1 ') : fmtRp(harga) + ' / ' + (b ? b.satuan : 'pcs')) + '</div>' +
           '</div>' +
           '<div class="pos-cart-right">' +
             '<div class="pos-cart-subtotal">' + fmtRp(s) + '</div>' +
-            '<div class="qty-stepper">' +
+            (item.digital ? '' : '<div class="qty-stepper">' +
               '<button class="qty-btn" onclick="ubahQtyPOS(\'' + item.barcode + '\',-1)">−</button>' +
               '<input type="number" min="0" step="any" value="' + item.qty + '" class="qty-input" onchange="setQtyPOS(\'' + item.barcode + '\', this.value)">' +
               '<button class="qty-btn" onclick="ubahQtyPOS(\'' + item.barcode + '\',1)">+</button>' +
-            '</div>' +
+            '</div>') +
           '</div>' +
           '<button class="pos-remove-btn" onclick="hapusItemPOS(\'' + item.barcode + '\')" title="Hapus">✕</button>' +
         '</div>';
@@ -8351,14 +8351,15 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     let subtotal = 0;
     const items = keranjangPOS.map(item=>{
       const b = masterBarang.find(x=>x.barcode === item.barcode);
-      const harga = b ? (modeHarga === 'jual2' ? b.jual2 : b.jual1) : 0;
+      const harga = item.digital ? item.harga : b ? (modeHarga === 'jual2' ? b.jual2 : b.jual1) : 0;
       const sub = harga * item.qty;
       subtotal += sub;
+      if(item.digital) return { barcode: item.barcode, nama: item.nama, qty: 1, harga: harga, subtotal: sub, hpp: item.hpp, digital: item.digital };
       return { barcode: item.barcode, nama: item.nama, qty: item.qty, harga: harga, subtotal: sub, hpp: b ? (b.hpp || 0) : 0 };
     });
 
     // Cek ulang stok saat bayar (stok bisa berubah karena transaksi dari perangkat lain)
-    const bermasalah = items.find(it=>{ const b = masterBarang.find(x=>x.barcode === it.barcode); return !b || !(it.qty > 0) || it.qty > b.stok; });
+    const bermasalah = items.find(it=>{ if(it.digital) return false; const b = masterBarang.find(x=>x.barcode === it.barcode); return !b || !(it.qty > 0) || it.qty > b.stok; });
     if(bermasalah){
       showToast('⚠ Stok "' + bermasalah.nama + '" tidak cukup atau barang sudah tidak ada. Periksa keranjang.');
       renderKeranjangPOS();
@@ -8388,6 +8389,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     }
 
     const kasbonKe = metode === 'Kasbon' ? (window.kasbonDipilihPOS && kasbonDipilihPOS()) : null;
+    if(metode === 'Kasbon' && items.some(it=>it.digital)){ showToast('Pulsa & token tidak bisa kasbon. Pilih metode lain.'); return; }
     if(metode === 'Kasbon' && !bolehAkses('pos_kasbon')){ showToast('Anda tidak punya akses menjual secara kasbon.'); return; }
     if(metode === 'Kasbon' && !kasbonKe){ showToast('⚠ Pilih nama karyawan yang kasbon.'); return; }
     if(window.mintaBuktiPOS && mintaBuktiPOS(metode, splitNonTunai)) return;   // non-tunai: foto bukti dulu
@@ -8456,6 +8458,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       } else if(noteRow){ noteRow.style.display='none'; }
 
       document.getElementById('pos-struk-modal').classList.add('open');
+      const adaDigital = items.some(it=>it.digital);
 
       // Reset
       keranjangPOS = [];
@@ -8472,6 +8475,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       if(typeof hitungDashboardStats === 'function') hitungDashboardStats();
       if(typeof renderShiftPanel === 'function') renderShiftPanel();
       posUpdateShiftChip();
+      if(adaDigital && window.pulsaSetelahBayar) pulsaSetelahBayar(trx);
     }, { button: btn });
   }
 
@@ -8492,7 +8496,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       if(dari && t.tanggal < dari) return false;
       if(sampai && t.tanggal > sampai) return false;
       if(cari){
-        const isi = [t.id, t.kasir || t.oleh, t.metode, t.total, fmtRp(t.total), formatTanggalID(t.tanggal), t.catatan, t.retur ? 'retur' : ''].concat(t.items.map(it => it.nama));
+        const isi = [t.id, t.kasir || t.oleh, t.metode, t.total, fmtRp(t.total), formatTanggalID(t.tanggal), t.catatan, t.retur ? 'retur' : ''].concat(t.items.map(it => it.nama + (it.digital ? ' ' + it.digital.no : '')));
         if(!isi.join(' ').toLowerCase().includes(cari)) return false;
       }
       const fm = getVal('rp-metode');
@@ -8614,7 +8618,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       '<div class="pos-struk-item">' +
         '<span class="pos-struk-item-nama">' + it.nama + ' <span style="color:var(--muted);">×'+it.qty+'</span></span>' +
         '<span class="pos-struk-item-harga">' + fmtRp(it.subtotal) + '</span>' +
-      '</div>'
+      '</div>' + (it.digital ? ketPulsa(it) : '')
     ).join('');
 
     document.getElementById('posd-total').textContent = fmtRp(t.total);
@@ -10193,7 +10197,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     { key:'gr_sawah', label:'Tambah sawah panen & timbang' }, { key:'gr_biaya', label:'Catat biaya' }, { key:'gr_kasbon', label:'Kasbon operator' },
     { key:'gr_terima', label:'Terima pembayaran sawah' }, { key:'gr_upah', label:'Bayar upah gotong & operator' },
     { key:'barang_tambah', label:'Tambah barang baru' }, { key:'supplier_tambah', label:'Tambah supplier baru' },
-    { key:'piutang_bayar', label:'Terima pelunasan piutang' }, { key:'shk_jual', label:'Jual sekam halus' }, { key:'skk_stok', label:'Tambah stok sekam kasar' }, { key:'skk_jual', label:'Jual sekam kasar' }, { key:'beras_catat', label:'Jual / catat beras' }, { key:'bh_karyawan', label:'Atur karyawan bagi hasil' }, { key:'pos_hold', label:'Tahan (hold) keranjang' }, { key:'pos_kasbon', label:'Jual dengan kasbon karyawan' }, { key:'pos_shift', label:'Buka & tutup shift' }, { key:'pos_retur', label:'Retur barang penjualan' }, { key:'barang_ubah', label:'Ubah data barang' }, { key:'barang_hapus', label:'Hapus barang' }, { key:'barang_impor', label:'Impor barang dari Excel' }, { key:'stok_koreksi', label:'Koreksi stok' }, { key:'opname_simpan', label:'Simpan hasil stock opname' }, { key:'supplier_ubah', label:'Ubah data supplier' }, { key:'supplier_hapus', label:'Hapus supplier' }, { key:'beli_simpan', label:'Catat pembelian (restock)' }, { key:'utang_bayar', label:'Bayar utang supplier' }, { key:'panen_catat', label:'Simpan catatan panen' }, { key:'gabah_jual', label:'Jual gabah & terima bayaran' }, { key:'pp_biaya', label:'Catat pengeluaran panen' }, { key:'nb_simpan', label:'Simpan timbangan' }, { key:'musim_atur', label:'Tambah & ubah sawah / musim' }, { key:'keluar_tambah', label:'Tambah pengeluaran' }, { key:'keluar_ubah', label:'Ubah pengeluaran' }, { key:'keluar_hapus', label:'Hapus pengeluaran' },
+    { key:'piutang_bayar', label:'Terima pelunasan piutang' }, { key:'shk_jual', label:'Jual sekam halus' }, { key:'skk_stok', label:'Tambah stok sekam kasar' }, { key:'skk_jual', label:'Jual sekam kasar' }, { key:'beras_catat', label:'Jual / catat beras' }, { key:'bh_karyawan', label:'Atur karyawan bagi hasil' }, { key:'pos_hold', label:'Tahan (hold) keranjang' }, { key:'pos_kasbon', label:'Jual dengan kasbon karyawan' }, { key:'pos_pulsa', label:'Jual pulsa & token listrik' }, { key:'pos_shift', label:'Buka & tutup shift' }, { key:'pos_retur', label:'Retur barang penjualan' }, { key:'barang_ubah', label:'Ubah data barang' }, { key:'barang_hapus', label:'Hapus barang' }, { key:'barang_impor', label:'Impor barang dari Excel' }, { key:'stok_koreksi', label:'Koreksi stok' }, { key:'opname_simpan', label:'Simpan hasil stock opname' }, { key:'supplier_ubah', label:'Ubah data supplier' }, { key:'supplier_hapus', label:'Hapus supplier' }, { key:'beli_simpan', label:'Catat pembelian (restock)' }, { key:'utang_bayar', label:'Bayar utang supplier' }, { key:'panen_catat', label:'Simpan catatan panen' }, { key:'gabah_jual', label:'Jual gabah & terima bayaran' }, { key:'pp_biaya', label:'Catat pengeluaran panen' }, { key:'nb_simpan', label:'Simpan timbangan' }, { key:'musim_atur', label:'Tambah & ubah sawah / musim' }, { key:'keluar_tambah', label:'Tambah pengeluaran' }, { key:'keluar_ubah', label:'Ubah pengeluaran' }, { key:'keluar_hapus', label:'Hapus pengeluaran' },
     { key:'ekspor', label:'Unduh laporan Excel' },
     { key:'absen', label:'Absen (diri sendiri)' },
     { key:'pengeluaran', label:'Pengeluaran Operasional' },
@@ -10219,7 +10223,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
   const GRUP_FITUR = [
     { label:'🏠 Umum', pendek:'Umum', keys:['dashboard'] },
     { label:'🌾 Operasional Giling', pendek:'Giling', keys:['giling','riwayat','piutang','piutang_bayar','sekamhalus','shk_jual','sekamkasar','skk_stok','skk_jual','beras','beras_catat','riwayathasil','bagihasil','bh_karyawan'] },
-    { label:'🛒 Kasir & Stok', pendek:'Kasir & Stok', keys:['pos','pos_shift','pos_hold','pos_kasbon','riwayatpos','pos_retur','riwayatshift','masterbarang','barang_tambah','barang_ubah','barang_hapus','barang_impor','stok_koreksi','opname','opname_simpan'] },
+    { label:'🛒 Kasir & Stok', pendek:'Kasir & Stok', keys:['pos','pos_shift','pos_hold','pos_kasbon','pos_pulsa','riwayatpos','pos_retur','riwayatshift','masterbarang','barang_tambah','barang_ubah','barang_hapus','barang_impor','stok_koreksi','opname','opname_simpan'] },
     { label:'📦 Supplier', pendek:'Supplier', keys:['supplier','supplier_tambah','supplier_ubah','supplier_hapus','pembelian','beli_simpan','utangsupplier','utang_bayar'] },
     { label:'🌱 Panen', pendek:'Panen', keys:['panen','panen_catat','gabah_jual','prosespanen','pp_biaya','nimbang','nb_simpan','musim','musim_atur'] },
     { label:'🚜 Traktor', pendek:'Traktor', keys:['traktor','tr_sawah','tr_biaya','tr_kasbon','tr_terima','tr_upah'] },
@@ -10433,7 +10437,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
   }
 
   /* hak per tindakan: selama belum diatur, mengikuti menu induknya */
-  const AKSI_INDUK = { tr_sawah:'traktor', tr_biaya:'traktor', tr_kasbon:'traktor', tr_terima:'traktor', tr_upah:'traktor', gr_sawah:'traktor', gr_biaya:'traktor', gr_kasbon:'traktor', gr_terima:'traktor', gr_upah:'traktor', barang_tambah:'masterbarang', supplier_tambah:'supplier', piutang_bayar:'piutang', shk_jual:'sekamhalus', skk_stok:'sekamkasar', skk_jual:'sekamkasar', beras_catat:'beras', bh_karyawan:'bagihasil', pos_hold:'pos', pos_kasbon:'pos', pos_shift:'pos', pos_retur:'riwayatpos', barang_ubah:'masterbarang', barang_hapus:'masterbarang', barang_impor:'masterbarang', stok_koreksi:'masterbarang', opname_simpan:'opname', supplier_ubah:'supplier', supplier_hapus:'supplier', beli_simpan:'pembelian', utang_bayar:'utangsupplier', panen_catat:'panen', gabah_jual:'panen', pp_biaya:'prosespanen', nb_simpan:'nimbang', musim_atur:'musim', keluar_tambah:'pengeluaran', keluar_ubah:'pengeluaran', keluar_hapus:'pengeluaran' };
+  const AKSI_INDUK = { tr_sawah:'traktor', tr_biaya:'traktor', tr_kasbon:'traktor', tr_terima:'traktor', tr_upah:'traktor', gr_sawah:'traktor', gr_biaya:'traktor', gr_kasbon:'traktor', gr_terima:'traktor', gr_upah:'traktor', barang_tambah:'masterbarang', supplier_tambah:'supplier', piutang_bayar:'piutang', shk_jual:'sekamhalus', skk_stok:'sekamkasar', skk_jual:'sekamkasar', beras_catat:'beras', bh_karyawan:'bagihasil', pos_hold:'pos', pos_kasbon:'pos', pos_pulsa:'pos', pos_shift:'pos', pos_retur:'riwayatpos', barang_ubah:'masterbarang', barang_hapus:'masterbarang', barang_impor:'masterbarang', stok_koreksi:'masterbarang', opname_simpan:'opname', supplier_ubah:'supplier', supplier_hapus:'supplier', beli_simpan:'pembelian', utang_bayar:'utangsupplier', panen_catat:'panen', gabah_jual:'panen', pp_biaya:'prosespanen', nb_simpan:'nimbang', musim_atur:'musim', keluar_tambah:'pengeluaran', keluar_ubah:'pengeluaran', keluar_hapus:'pengeluaran' };
   function isiAksi(){
     ['Admin','Kasir'].forEach(r=>{ const m = permissionMatrix[r]; if(!m) return; Object.keys(AKSI_INDUK).forEach(k=>{ if(!(k in m)) m[k] = !!m[AKSI_INDUK[k]]; }); if(!('ekspor' in m)) m.ekspor = true; });
   }
@@ -11975,9 +11979,11 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     const rekap = {};
     txList.forEach(t=>{
       (t.items||[]).forEach(it=>{
-        if(!rekap[it.barcode]) rekap[it.barcode] = { barcode:it.barcode, nama:it.nama, qty:0, omzet:0 };
-        rekap[it.barcode].qty   += it.qty;
-        rekap[it.barcode].omzet += it.subtotal;
+        const kunci = it.digital ? it.nama : it.barcode;
+        if(!rekap[kunci]) rekap[kunci] = { barcode:kunci, nama:it.nama, qty:0, omzet:0, digital:!!it.digital, modal:0 };
+        rekap[kunci].qty   += it.qty;
+        rekap[kunci].omzet += it.subtotal;
+        if(it.digital) rekap[kunci].modal += it.hpp * it.qty;
       });
     });
 
@@ -11992,7 +11998,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
 
     list.forEach((p,i)=>{
       const b = masterBarang.find(x=>x.barcode===p.barcode);
-      const hpp  = (b?.hpp||0) * p.qty;
+      const hpp  = p.digital ? p.modal : (b?.hpp||0) * p.qty;
       const margin = p.omzet - hpp;
       const marginPct = p.omzet > 0 ? Math.round(margin/p.omzet*100) : 0;
       const mColor = margin >= 0 ? 'var(--green)' : 'var(--red)';
@@ -12000,7 +12006,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       row.innerHTML =
         '<td style="color:var(--muted);font-size:11px;">' + (i+1) + '</td>' +
         '<td style="font-weight:600;">' + p.nama + '</td>' +
-        '<td><span style="font-size:10.5px;padding:2px 7px;border-radius:100px;background:var(--surface3);color:var(--ink2);">' + (b?.kategori||'—') + '</span></td>' +
+        '<td><span style="font-size:10.5px;padding:2px 7px;border-radius:100px;background:var(--surface3);color:var(--ink2);">' + (p.digital ? 'Pulsa & Token' : b?.kategori||'—') + '</span></td>' +
         '<td class="right num" style="font-weight:700;">' + p.qty + ' ' + (b?.satuan||'pcs') + '</td>' +
         '<td class="right money">' + fmtRp(p.omzet) + '</td>' +
         '<td class="right money" style="color:var(--muted);">' + fmtRp(hpp) + '</td>' +
@@ -12138,12 +12144,15 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     const produkMap = {};
     txList.forEach(tx=>{
       tx.items.forEach(it=>{
-        if(!produkMap[it.barcode]) {
+        const kunci = it.digital ? it.nama : it.barcode;
+        if(!produkMap[kunci]) {
           const b = masterBarang.find(x=>x.barcode===it.barcode);
-          produkMap[it.barcode] = { nama:it.nama, kat:(b?.kategori||'—'), qty:0, omzet:0, hpp:b?.hpp||0 };
+          produkMap[kunci] = { nama:it.nama, kat:(it.digital ? 'Pulsa & Token' : b?.kategori||'—'), qty:0, omzet:0, hpp:it.digital ? 0 : b?.hpp||0 };
         }
-        produkMap[it.barcode].qty   += it.qty;
-        produkMap[it.barcode].omzet += it.subtotal;
+        const pr = produkMap[kunci];
+        if(it.digital) pr.hpp = (pr.hpp * pr.qty + it.hpp * it.qty) / (pr.qty + it.qty);
+        pr.qty   += it.qty;
+        pr.omzet += it.subtotal;
       });
     });
 
@@ -12931,7 +12940,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     if(!listEl || !t) return;
     listEl.innerHTML = t.items.map((it,i)=>
       '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--surface3);">' +
-        '<input type="checkbox" id="retur-chk-'+i+'" checked style="width:16px;height:16px;accent-color:var(--accent);" onchange="updateReturTotal()">' +
+        '<input type="checkbox" id="retur-chk-'+i+'" '+(it.digital && pulsaTerkirim(it.barcode) ? 'disabled title="Sudah terkirim, tidak bisa diretur"' : 'checked')+' style="width:16px;height:16px;accent-color:var(--accent);" onchange="updateReturTotal()">' +
         '<div style="flex:1;">' +
           '<div style="font-size:13px;font-weight:600;">'+it.nama+'</div>' +
           '<div style="font-size:11.5px;color:var(--muted);">@'+fmtRp(it.harga)+' × beli '+it.qty+'</div>' +
@@ -12972,7 +12981,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     t.items.forEach((it,i)=>{
       const chk = document.getElementById('retur-chk-'+i);
       const qty = parseFloat((document.getElementById('retur-qty-'+i)||{}).value)||0;
-      if(chk&&chk.checked&&qty>0){
+      if(chk&&chk.checked&&qty>0&&!(it.digital && pulsaTerkirim(it.barcode))){
         const sub = Math.min(qty,it.qty)*it.harga;
         returItems.push({...it, qtyRetur:Math.min(qty,it.qty), subtotalRetur:sub});
         totalRetur += sub;
@@ -13880,6 +13889,9 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
   let alatKerjaCounter = 1;
   let alatKas = [];      // { id, alat, tipe:'biaya'|'upah', tanggal, jenis, nama, jumlah, ket }
   let alatKasCounter = 1;
+  let pulsaKirim = [];   // { kode, trx, tanggal, jam, oleh, modal, token } satu catatan per pulsa/token yang sudah terkirim
+  let saldoPulsa = [];   // { tanggal, jam, tipe:'isi'|'samakan', jumlah, oleh } - ditulis Owner
+  let pulsaSetelan = {};  // { harga:{ pulsa:[[nominal,modal,jual]], token:[...] } } - ditulis Owner
   let alatSetelan = {};  // tarif traktor & grandong (Owner)
 
   const SB = (function(){
@@ -13908,6 +13920,8 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       absensi:             [()=>absensi,             v=>{absensi=v;},             'asc'],
       alatKerja:           [()=>alatKerja,           v=>{alatKerja=v;},           'asc'],
       alatKas:             [()=>alatKas,             v=>{alatKas=v;},             'asc'],
+      pulsaKirim:          [()=>pulsaKirim,          v=>{pulsaKirim=v;},          'asc'],
+      saldoPulsa:          [()=>saldoPulsa,          v=>{saldoPulsa=v;},          'asc'],
       perangkatAkun:       [()=>perangkatAkun,       v=>{perangkatAkun=v;},       'asc'],
       berkasAkun:          [()=>berkasAkun,          v=>{berkasAkun=v;},          'asc'],
       logAktivitas:        [()=>logAktivitas,        v=>{logAktivitas=v;},        'desc']
@@ -13949,6 +13963,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       panenLahan:          [()=>panenLahan,          v=>{panenLahan=v;}],
       alatKerjaCounter:    [()=>alatKerjaCounter,    v=>{alatKerjaCounter=+v||1;}],
       alatKasCounter:      [()=>alatKasCounter,      v=>{alatKasCounter=+v||1;}],
+      pulsaSetelan:        [()=>pulsaSetelan,        v=>{pulsaSetelan=(v&&typeof v==='object')?v:{};}],
       alatSetelan:         [()=>alatSetelan,         v=>{alatSetelan=(v&&typeof v==='object')?v:{};}],
       absenSetelan:        [()=>absenSetelan,        v=>{absenSetelan=v;}],
       gajiSetelan:         [()=>gajiSetelan,         v=>{gajiSetelan=v;}],
@@ -13967,7 +13982,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       riwayatBayarUtang:['utangsupplier'], semuaTransaksiGiling:['giling','riwayat','piutang'],
       riwayatPembayaran:['piutang'], antrianGiling:['giling'], karyawanPerHari:['bagihasil'],
       semuaPengeluaran:['pengeluaran','prosespanen'], sekamHalusLog:['sekamhalus','giling','riwayat','riwayathasil','piutang'], sekamKasarLog:['sekamkasar','giling','riwayat','riwayathasil','prosespanen','piutang'],
-      berasLog:['beras','riwayathasil','prosespanen','giling','riwayat','piutang'], panenLog:['panen','prosespanen'], nimbangLog:['nimbang','panen'], musimTanam:['musim','panen','prosespanen'], fotoBarang:['masterbarang'], absensi:['absen','rekapabsen'], alatKerja:['traktor'], berkasAkun:['OWNER'], perangkatAkun:['*'], alatKas:['traktor'], jadwalHarga:['harga'], logAktivitas:['*']
+      berasLog:['beras','riwayathasil','prosespanen','giling','riwayat','piutang'], panenLog:['panen','prosespanen'], nimbangLog:['nimbang','panen'], musimTanam:['musim','panen','prosespanen'], fotoBarang:['masterbarang'], absensi:['absen','rekapabsen'], alatKerja:['traktor'], berkasAkun:['OWNER'], perangkatAkun:['*'], pulsaKirim:['pos','riwayatpos'], saldoPulsa:['OWNER'], alatKas:['traktor'], jadwalHarga:['harga'], logAktivitas:['*']
     };
     const TULIS_KV = {
       permissionMatrix:['OWNER'], aksesAkun:['OWNER'], profilAkun:['OWNER'], keamanan:['OWNER'], HARGA:['harga'], HARGA_GILING_PER_KG:['harga'], BAGI_HASIL_PERSEN:['harga'],
@@ -13977,7 +13992,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       namaKaryawanKanonis:['bagihasil'], karyawanNamaSet:['bagihasil'], gilingNamaSet:['giling','riwayat'],
       masterKategori:['masterbarang'], masterSatuan:['masterbarang'], shiftAktif:['pos','riwayatpos','absen'],
       posCounter:['*'], antrianCounter:['*'], shiftCounter:['*'], supplierCounter:['*'],
-      pembelianCounter:['*'], gilingCounter:['*'], pgCounter:['*'], holdCounter:['*'], panenCounter:['*'], nimbangCounter:['*'], musimCounter:['*'], panenLahan:['panen','prosespanen','nimbang','musim'], absenSetelan:['OWNER'], gajiSetelan:['OWNER'], pembelianSetelan:['OWNER'], daftarBelanja:['pembelian'], daftarBelanjaCounter:['*'], alatKerjaCounter:['*'], alatKasCounter:['*'], alatSetelan:['OWNER']
+      pembelianCounter:['*'], gilingCounter:['*'], pgCounter:['*'], holdCounter:['*'], panenCounter:['*'], nimbangCounter:['*'], musimCounter:['*'], panenLahan:['panen','prosespanen','nimbang','musim'], absenSetelan:['OWNER'], gajiSetelan:['OWNER'], pembelianSetelan:['OWNER'], daftarBelanja:['pembelian'], daftarBelanjaCounter:['*'], alatKerjaCounter:['*'], alatKasCounter:['*'], alatSetelan:['OWNER'], pulsaSetelan:['OWNER'], dataKedaluwarsa:['masterbarang','pembelian']
     };
     function bolehTulis(coll, uid){
       if(!currentUser) return false;
@@ -14382,6 +14397,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       ['renderShiftPanel', ()=>renderShiftPanel()],
       ['renderPosShiftBanner', ()=>renderPosShiftBanner()],
       ['posUpdateShiftChip', ()=>posUpdateShiftChip()],
+      ['segarPulsa', ()=>{ if(window.segarPulsa) window.segarPulsa(); }],
       ['renderLapPenjualan', ()=>renderLapPenjualan()],
       ['renderLaporanProduk', ()=>renderLaporanProduk()],
       ['renderStockOpname', ()=>renderStockOpname()],
@@ -17548,7 +17564,7 @@ html[data-theme="dark"] body.ai-terbuka .ai-top-btn{background:linear-gradient(1
     return r;
   }
   function terlaris(list,p,n){
-    var m={}; list.filter(function(t){return dalam(t,p);}).forEach(function(t){ (t.items||[]).forEach(function(it){ var x=m[it.barcode]||(m[it.barcode]={nama:it.nama,qty:0,rp:0}); x.qty+=it.qty; x.rp+=it.subtotal||it.harga*it.qty||0; }); });
+    var m={}; list.filter(function(t){return dalam(t,p);}).forEach(function(t){ (t.items||[]).forEach(function(it){ var kk=it.digital?it.nama:it.barcode, x=m[kk]||(m[kk]={nama:it.nama,qty:0,rp:0}); x.qty+=it.qty; x.rp+=it.subtotal||it.harga*it.qty||0; }); });
     return Object.keys(m).map(function(b){return m[b];}).sort(function(a,b){return b.qty-a.qty||b.rp-a.rp;}).slice(0,n||5);
   }
   function lajuJual(k,bc){ var h=k.hari, p={dari:geser(h,-13),sampai:h}; var q=sum(k.semuaPos.filter(function(t){return dalam(t,p);}),function(t){ return sum(t.items||[],function(it){return it.barcode===bc?it.qty:0;}); }); return q/14; }
@@ -19262,7 +19278,7 @@ function cetakStrukPOS(id){
   var garis = '<div class="receipt-divider"></div>';
   var h = '<div class="receipt-header"><div class="receipt-brand">SEMOGA BERKAH</div><div class="receipt-sub">Struk Kasir</div></div>' +
     baris('No. Transaksi', aman(t.id)) + baris('Tanggal', formatTanggalID(t.tanggal)) + baris('Kasir', aman(t.kasir || '\u2014')) + garis +
-    t.items.map(function(i){ return baris(aman(i.nama) + ' \u00d7' + i.qty, fmtRp(i.subtotal)); }).join('') + garis +
+    t.items.map(function(i){ return baris(aman(i.nama) + ' \u00d7' + i.qty, fmtRp(i.subtotal)) + (i.digital ? ketPulsa(i) : ''); }).join('') + garis +
     (t.diskon > 0 ? baris('Diskon', '\u2212' + fmtRp(Math.round(t.diskon))) : '') +
     baris('Total', fmtRp(t.total), 'receipt-total') + baris('Metode Bayar', aman(t.metode)) + (t.metode === 'Kasbon' ? baris('Atas Nama', aman(t.kasbonNama)) + (window.statusKasbonPOS ? baris('Status', statusKasbonPOS(t)) : '') : '') +
     ((t.metode === 'Tunai' || t.metode === 'Split') && t.uangDiterima > 0 ? baris('Uang Diterima', fmtRp(t.uangDiterima)) + baris('Kembalian', fmtRp(t.kembalian || 0)) : '') +
@@ -25885,6 +25901,10 @@ window.addEventListener('load', function(){
     var pos = _posNet().filter(function(t){ return dalam(t.tanggal); });
     var omzet = jml(pos, function(t){ return t.total; });
     var hpp = jml(pos, function(t){ return jml(t.items || [], function(i){ var b = masterBarang.filter(function(x){ return x.barcode === i.barcode; })[0]; return (typeof i.hpp === 'number' ? i.hpp : b ? b.hpp : 0) * i.qty; }); });
+    /* pulsa & token dipisah dari barang toko; diskon dibagi rata menurut nilainya */
+    var dg = { n:0, masuk:0, modal:0 }, trxToko = 0;
+    pos.forEach(function(t){ var p = (t.items || []).filter(function(i){ return i.digital; }); if(p.length < (t.items || []).length || !p.length) trxToko++; if(!p.length) return; dg.n += p.length; dg.masuk += jml(p, function(i){ return i.subtotal; }) * (t.subtotal > 0 ? t.total / t.subtotal : 1); dg.modal += jml(p, function(i){ return i.hpp * i.qty; }); });
+    dg.masuk = Math.round(dg.masuk); omzet -= dg.masuk; hpp -= dg.modal;
     var jual = [].concat(sekamHalusLog, sekamKasarLog, berasLog).filter(function(l){ return l.tipe === 'Jual' && dalam(l.tanggal); });
     var modalJual = jml(jual, function(l){ return l.cogs; }) + jml(berasLog, function(l){ return l.tipe === 'Beli' && dalam(l.tanggal) ? l.total : 0; });
     var tr = window.ringkasAlat('traktor', dalam), gr = window.ringkasAlat('grandong', dalam);
@@ -25893,7 +25913,8 @@ window.addEventListener('load', function(){
     var biayaSawah = jml(pg, function(x){ return x.kategori === 'Panen' ? x.nominal : 0; }), ops = jml(pg, function(x){ return x.kategori === 'Panen' ? 0 : x.nominal; });
     var usaha = [
       { ik:'\uD83C\uDF3E', nama:'Jasa giling', ke:'riwayat', ket:gl.length + ' transaksi \u00b7 ' + kg(jml(gl, function(t){ return t.kg; })), masuk:jml(gl, function(t){ return t.total; }), keluar:0 },
-      { ik:'\uD83D\uDED2', nama:'Kasir', ke:'riwayatpos', ket:pos.length + ' transaksi \u00b7 modal ' + pendek(hpp), masuk:omzet, keluar:hpp },
+      { ik:'\uD83D\uDED2', nama:'Kasir', ke:'riwayatpos', ket:trxToko + ' transaksi \u00b7 modal ' + pendek(hpp), masuk:omzet, keluar:hpp },
+      { ik:'\u26A1', nama:'Pulsa & Token', ke:'pulsa', ket:dg.n + ' terjual \u00b7 modal ' + pendek(dg.modal), masuk:dg.masuk, keluar:dg.modal },
       { ik:'\uD83C\uDF5A', nama:'Sekam & beras', ke:'riwayathasil', ket:jual.length + ' penjualan \u00b7 modal ' + pendek(modalJual), masuk:jml(jual, function(l){ return l.total; }), keluar:modalJual },
       { ik:'\uD83D\uDE9C', nama:'Traktor', ke:'traktor', alat:'traktor', ket:tr.sawah + ' sawah \u00b7 upah & biaya ' + pendek(tr.upah + tr.biaya), masuk:tr.masuk, keluar:tr.upah + tr.biaya },
       { ik:'\uD83D\uDE9B', nama:'Grandong', ke:'traktor', alat:'grandong', ket:gr.sawah + ' sawah \u00b7 upah & biaya ' + pendek(gr.upah + gr.biaya), masuk:gr.masuk, keluar:gr.upah + gr.biaya },
@@ -26211,6 +26232,251 @@ window.addEventListener('load', function(){
   window.navigateTo = function(tab){ if((tab === 'keamanan' || tab === 'user') && hp.matches) arguments[0] = 'akunsaya'; return asli.apply(this, arguments); };
 })();
 </script>
+<style>
+#pt-chip{border:1px solid var(--accent);color:var(--accent);font-weight:700;white-space:nowrap;}
+#pt-tunda{display:none;align-items:center;gap:8px;width:calc(100% - 24px);margin:8px 12px 0;padding:9px 12px;border:1px solid #e8b04a;border-radius:12px;background:#fff6e0;color:#7a5200;font-weight:600;font-size:12.5px;font-family:inherit;text-align:left;cursor:pointer;}
+#pt-tunda.ada{display:flex;} #pt-tunda span{flex:1;}
+#pt-riw{width:100%;margin:0 0 8px;justify-content:center;}
+.pt-token{margin:4px 0 8px;padding:7px 4px;border:1px solid currentColor;border-radius:4px;text-align:center;font-weight:700;} .pt-token b{display:block;font-size:15px;letter-spacing:.5px;}
+#pt{position:fixed;inset:0;z-index:1250;display:none;align-items:flex-end;justify-content:center;background:rgba(10,30,24,.5);font-size:13px;color:var(--ink);}
+#pt.buka{display:flex;}
+#pt .pt-kotak{width:100%;max-width:480px;max-height:92%;display:flex;flex-direction:column;background:var(--surface);border-radius:20px 20px 0 0;box-sizing:border-box;}
+#pt .pt-kepala{display:flex;align-items:center;gap:8px;padding:14px 14px 10px;} #pt .pt-kepala>b{flex:1;font-size:16px;}
+#pt .pt-ik{flex:none;width:36px;height:36px;padding:0;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);font-size:15px;cursor:pointer;}
+#pt .pt-isi{overflow:auto;min-height:0;padding:0 14px 14px;}
+#pt .pt-kaki{padding:10px 14px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:flex;gap:8px;}
+#pt .pt-tb{flex:1;height:46px;padding:0 8px;border:0;border-radius:13px;background:var(--accent);color:#fff;font-weight:700;font-size:14px;font-family:inherit;cursor:pointer;} #pt .pt-tb:disabled{opacity:.4;} #pt .pt-tb.dua{background:var(--surface);color:var(--ink);border:1px solid var(--line);}
+#pt .pt-saldo{display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:12px;background:var(--surface2);border:1px solid var(--line);margin-bottom:10px;} #pt .pt-saldo b{color:var(--accent);font-size:14px;} #pt .pt-saldo b.min{color:var(--red);}
+#pt .pt-seg{display:flex;gap:4px;padding:4px;border-radius:13px;background:var(--surface2);border:1px solid var(--line);margin-bottom:10px;} #pt .pt-seg button{flex:1;height:36px;padding:0 4px;border:0;border-radius:10px;background:none;color:var(--muted);font-weight:700;font-size:13px;font-family:inherit;cursor:pointer;} #pt .pt-seg .on{background:var(--accent);color:#fff;}
+#pt label{display:block;font-size:11.5px;font-weight:600;color:var(--muted);margin:0 0 4px;}
+#pt input{width:100%;height:46px;box-sizing:border-box;margin:0;padding:0 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface2);color:var(--ink);font-weight:600;font-size:16px;font-family:inherit;outline:none;} #pt input:focus{border-color:var(--accent);}
+#pt .pt-ket{min-height:18px;margin:4px 2px 10px;font-size:11.5px;color:var(--muted);} #pt .pt-ket.ok{color:var(--accent);font-weight:700;} #pt .pt-ket.salah{color:var(--red);font-weight:600;}
+#pt .pt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;} #pt .pt-nom{padding:10px 4px;border:1.5px solid var(--line);border-radius:13px;background:var(--surface);color:var(--ink);font-family:inherit;text-align:center;cursor:pointer;} #pt .pt-nom b{display:block;font-size:15px;} #pt .pt-nom small{color:var(--muted);font-size:11px;} #pt .pt-nom.on{border-color:var(--accent);background:var(--surface2);} #pt .pt-nom.on small{color:var(--accent);font-weight:700;}
+#pt .pt-besar{padding:16px 10px;border-radius:14px;background:var(--surface2);border:1.5px solid var(--accent);text-align:center;margin-bottom:10px;} #pt .pt-besar b{display:block;font-size:25px;letter-spacing:1px;}
+#pt .pt-br{display:flex;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line);} #pt .pt-br>span:first-child{color:var(--muted);} #pt .pt-br.tot{font-size:16px;font-weight:700;border:0;}
+#pt .pt-awas{padding:9px 12px;border-radius:12px;background:#fff6e0;color:#7a5200;font-size:12px;line-height:1.6;margin:10px 0 0;}
+#pt .pt-item{display:flex;align-items:center;gap:10px;width:100%;padding:10px 2px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;} #pt .pt-item div{flex:1;min-width:0;} #pt .pt-item b,#pt .pt-item small{display:block;} #pt .pt-item small{color:var(--muted);font-size:11.5px;} #pt .pt-item em{font-style:normal;font-size:20px;}
+#pt .pt-cap{padding:3px 8px;border-radius:9px;font-size:11px;font-weight:700;background:#fff0cc;color:#8a5a00;white-space:nowrap;} #pt .pt-cap.ok{background:#d9f2e8;color:#137353;}
+#pt .pt-hrg{display:grid;grid-template-columns:1fr 1fr 1fr 58px;gap:6px;align-items:center;padding:4px 0;} #pt .pt-hrg input{height:38px;font-size:13px;padding:0 8px;} #pt .pt-hrg i{font-style:normal;text-align:right;color:var(--accent);font-weight:700;font-size:12px;} #pt .pt-hrg i.min{color:var(--red);}
+#pt .pt-kecil{display:block;margin:10px auto 0;padding:6px 10px;border:0;background:none;color:var(--muted);font:600 12px inherit;font-family:inherit;text-decoration:underline;cursor:pointer;}
+#pt .pt-baris2{display:flex;gap:6px;} #pt .pt-baris2 input{flex:1;min-width:0;} #pt .pt-baris2 .pt-tb{flex:none;font-size:12.5px;}
+</style>
+<script>
+/* Pulsa & Token Listrik: dijual lewat aplikasi agen, dicatat di Kasir.
+   Harga di pulsaSetelan (Owner), isi saldo di saldoPulsa (Owner), bukti terkirim di pulsaKirim (satu catatan per nomor, jadi dua HP tidak bentrok). */
+(function(){
+  var $ = function(i){ return document.getElementById(i); };
+  var aman = function(x){ return String(x == null ? '' : x).replace(/[&<>"']/g, function(c){ return '&#' + c.charCodeAt(0) + ';'; }); };
+  var angka = function(s){ return Number(String(s).replace(/\D/g, '')) || 0; };
+  var jml = function(l, f){ return l.reduce(function(a, x){ return a + (+f(x) || 0); }, 0); };
+  var ribu = function(n){ return Math.round(n).toLocaleString('id-ID'); };
+  var owner = function(){ return !!currentUser && currentUser.role === 'Owner'; };
+  var boleh = function(){ return !!currentUser && !!currentUser.role && bolehAkses('pos_pulsa'); };
+  var NOMINAL = { pulsa:[5000,10000,15000,20000,25000,30000,50000,100000], token:[20000,50000,100000,200000,500000,1000000] };
+  var AWALAN = { Telkomsel:'0811 0812 0813 0821 0822 0823 0851 0852 0853', Indosat:'0814 0815 0816 0855 0856 0857 0858', XL:'0817 0818 0819 0859 0877 0878', Axis:'0831 0832 0833 0838', Tri:'0895 0896 0897 0898 0899', Smartfren:'0881 0882 0883 0884 0885 0886 0887 0888 0889' };
+  var jenis = 'pulsa', nomor = '', pilih = 0, saring = '', draf = null;
+
+  function operator(n){ if(n.length >= 4) for(var k in AWALAN) if(AWALAN[k].split(' ').indexOf(n.slice(0, 4)) >= 0) return k; return ''; }
+  function pisah(n){ return String(n).replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 '); }
+  function sah(){ return jenis === 'pulsa' ? /^08\d{8,11}$/.test(nomor) && !!operator(nomor) : /^\d{11,12}$/.test(nomor); }
+  function harga(j){ return ((pulsaSetelan.harga || {})[j] || []).filter(function(x){ return x[0] > 0 && x[1] > 0 && x[2] > 0; }).sort(function(a, b){ return a[0] - b[0]; }); }
+  function kirimDari(kode){ return pulsaKirim.filter(function(x){ return x.kode === kode; })[0]; }
+  /* semua pulsa/token yang terjual (yang diretur tidak ikut) */
+  function jualan(){
+    var h = []; _posNet().forEach(function(t){ (t.items || []).forEach(function(i){ if(i.digital) h.push({ t:t, i:i, k:kirimDari(i.barcode) }); }); }); return h;
+  }
+  function belum(){ return jualan().filter(function(x){ return !x.k; }); }
+  function cari(kode){ return jualan().filter(function(x){ return x.i.barcode === kode; })[0]; }
+  function saldo(){
+    var ada = {}; return jml(saldoPulsa, function(x){ return x.jumlah; }) - jml(pulsaKirim, function(x){ if(ada[x.kode]) return 0; ada[x.kode] = 1; return x.modal; });
+  }
+  function tersedia(){ return saldo() - jml(belum(), function(x){ return x.i.hpp; }) - jml(keranjangPOS, function(x){ return x.digital ? x.hpp : 0; }); }
+  function jam(){ return new Date().toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' }); }
+  function siapa(){ return currentUser.nama || currentUser.username; }
+
+  /* dipakai struk dan rincian transaksi */
+  window.ketPulsa = function(i){
+    if(!i.digital) return '';
+    var k = kirimDari(i.barcode);
+    return '<div style="font-size:11.5px;opacity:.8;margin:-2px 0 4px;">' + (i.digital.jenis === 'pulsa' ? 'No. HP ' : 'No. meter ') + pisah(i.digital.no) + (k ? '' : ' \u00b7 belum dikirim') + '</div>' +
+      (k && k.token ? '<div class="pt-token">TOKEN<b>' + pisah(k.token) + '</b></div>' : '');
+  };
+  window.pulsaTerkirim = function(kode){ return !!kirimDari(kode); };
+
+  var g = document.createElement('div'); g.id = 'pt'; g.setAttribute('role', 'dialog'); g.setAttribute('aria-modal', 'true'); document.body.appendChild(g);
+  function tutup(){ g.classList.remove('buka'); g.innerHTML = ''; draf = null; segar(); }
+  function layar(judul, isi, kaki, kanan){
+    g.innerHTML = '<div class="pt-kotak"><div class="pt-kepala"><b>' + judul + '</b>' + (kanan || '') + '<button type="button" class="pt-ik" data-a="tutup" aria-label="Tutup">\u2715</button></div><div class="pt-isi">' + isi + '</div>' + (kaki ? '<div class="pt-kaki">' + kaki + '</div>' : '') + '</div>';
+    g.classList.add('buka');
+  }
+  function seg(attr, daftar, aktif){ return '<div class="pt-seg">' + daftar.map(function(s){ return '<button type="button" data-' + attr + '="' + s[0] + '" class="' + (aktif === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('') + '</div>'; }
+  var JENIS = [['pulsa', '\uD83D\uDCF1 Pulsa'], ['token', '\uD83D\uDCA1 Token Listrik']];
+  function barisSaldo(){ var s = saldo(); return '<div class="pt-saldo"><span>Saldo agen</span><b class="' + (s < 0 ? 'min' : '') + '">' + (s < 0 ? '\u2212' : '') + fmtRp(Math.abs(s)) + '</b></div>'; }
+
+  function jual(){
+    if(!boleh()){ showToast('Anda tidak punya akses menjual pulsa & token.'); return; }
+    if(shiftBelumBuka()) return;
+    var L = harga(jenis);
+    layar('Pulsa & Token', barisSaldo() + seg('j', JENIS, jenis) +
+      (L.length ? '<label for="pt-no">' + (jenis === 'pulsa' ? 'Nomor HP' : 'Nomor meter / ID pelanggan') + '</label><input id="pt-no" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="' + (jenis === 'pulsa' ? '08\u2026' : '11 atau 12 angka') + '" value="' + pisah(nomor) + '"><div class="pt-ket" id="pt-ket"></div>' +
+      '<label>Pilih nominal</label><div class="pt-grid">' + L.map(function(x){ return '<button type="button" class="pt-nom' + (x[0] === pilih ? ' on' : '') + '" data-n="' + x[0] + '"><b>' + ribu(x[0]) + '</b><small>' + fmtRp(x[2]) + '</small></button>'; }).join('') + '</div>'
+      : '<div class="pt-awas">Harga ' + (jenis === 'pulsa' ? 'pulsa' : 'token listrik') + ' belum diisi. ' + (owner() ? 'Isi dulu saldo dan harganya sesuai aplikasi agen Anda.' : 'Minta Owner mengisi harganya dulu.') + '</div>'),
+      L.length ? '<button type="button" class="pt-tb" data-a="cek" id="pt-lanjut">Lanjut</button>' : owner() ? '<button type="button" class="pt-tb" data-a="atur">Isi Saldo & Harga</button>' : '',
+      '<button type="button" class="pt-ik" data-a="riwayat" title="Riwayat" aria-label="Riwayat">\uD83D\uDD58</button>' + (owner() ? '<button type="button" class="pt-ik" data-a="atur" title="Saldo & harga" aria-label="Saldo & harga">\u2699\uFE0F</button>' : ''));
+    if(!L.length) return;
+    $('pt-no').oninput = function(){ nomor = this.value.replace(/\D/g, '').replace(/^62(?=8)/, jenis === 'pulsa' ? '0' : '62').slice(0, jenis === 'pulsa' ? 13 : 12); this.value = pisah(nomor); cek(); }; cek();
+  }
+  function cek(){
+    var k = $('pt-ket'), op = operator(nomor); k.className = 'pt-ket'; k.textContent = '';
+    if(jenis === 'pulsa'){ if(op){ k.textContent = '\u2713 ' + op; k.className = 'pt-ket ok'; } else if(nomor.length >= 4){ k.textContent = 'Awalan nomor tidak dikenal, cek lagi'; k.className = 'pt-ket salah'; } else k.textContent = 'Operator terbaca sendiri dari nomornya'; }
+    else if(sah()){ k.textContent = '\u2713 ' + nomor.length + ' angka'; k.className = 'pt-ket ok'; }
+    else k.textContent = 'Terisi ' + nomor.length + ' angka';
+    $('pt-lanjut').disabled = !(sah() && terpilih());
+  }
+  function terpilih(){ return harga(jenis).filter(function(x){ return x[0] === pilih; })[0]; }
+  function konfirmasi(){
+    var x = terpilih(); if(!x || !sah()) return jual();
+    var kurang = tersedia() < x[1], sama = keranjangPOS.concat(belum().map(function(b){ return b.i; })).some(function(i){ return i.digital && i.digital.no === nomor && i.digital.nom === x[0]; });
+    layar('Cek nomornya', '<div class="pt-besar"><small>' + (jenis === 'pulsa' ? 'Nomor HP \u00b7 ' + operator(nomor) : 'Nomor meter') + '</small><b>' + pisah(nomor) + '</b></div><div class="pt-br"><span>' + (jenis === 'pulsa' ? 'Pulsa' : 'Token listrik') + '</span><b>' + ribu(x[0]) + '</b></div><div class="pt-br tot"><span>Harga jual</span><b>' + fmtRp(x[2]) + '</b></div>' +
+      '<div class="pt-awas">' + (kurang ? '\u26A0 Saldo agen tidak cukup. ' + (owner() ? 'Isi saldo dulu di \u2699\uFE0F.' : 'Minta Owner mengisi saldo dulu.') : sama ? '\u26A0 Nomor dan nominal yang sama sudah ada dan belum dikirim. Pastikan bukan dobel.' : 'Bacakan nomornya ke pembeli. Yang sudah terkirim tidak bisa ditarik lagi.') + '</div>',
+      '<button type="button" class="pt-tb dua" data-a="jual">Ubah</button><button type="button" class="pt-tb" data-a="masuk"' + (kurang ? ' disabled' : '') + '>Benar, masukkan</button>');
+  }
+  function masuk(){
+    var x = terpilih(); if(!x || !sah() || tersedia() < x[1]) return konfirmasi();
+    var op = jenis === 'pulsa' ? operator(nomor) : '';
+    keranjangPOS.push({ barcode:'PLS-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase(), nama:(jenis === 'pulsa' ? 'Pulsa ' + op : 'Token Listrik') + ' ' + ribu(x[0]), qty:1, harga:x[2], hpp:x[1], digital:{ jenis:jenis, op:op, no:nomor, nom:x[0] } });
+    nomor = ''; pilih = 0; tutup(); renderKeranjangPOS(); showToast('\u2713 Masuk keranjang');
+  }
+
+  function kirim(kode){
+    var x = cari(kode); if(!x) return riwayat();
+    if(x.k) return selesai(kode);
+    var d = x.i.digital, kb = (x.t.metode === 'Tunai' || x.t.metode === 'Split') ? x.t.kembalian || 0 : 0;
+    layar('Kirim sekarang', '<div class="pt-besar"><small>' + aman(x.i.nama) + '</small><b>' + pisah(d.no) + '</b></div><div class="pt-br"><span>Pembayaran</span><b>' + aman(x.t.metode) + ' \u00b7 ' + fmtRp(x.t.total) + ' \u2713</b></div>' + (kb > 0 ? '<div class="pt-br"><span>Kembalian</span><b>' + fmtRp(kb) + '</b></div>' : '') +
+      '<div class="pt-br"><span>Status</span><span class="pt-cap">Belum dikirim</span></div><div class="pt-awas">1. Salin nomornya<br>2. Kirim lewat aplikasi agen<br>3. Kembali ke sini, tekan Sudah Terkirim</div>' +
+      (d.jenis === 'token' ? '<div style="margin-top:10px"><label for="pt-tok">20 angka token dari aplikasi agen</label><input id="pt-tok" inputmode="numeric" autocomplete="off" maxlength="26" placeholder="0000 0000 0000 0000 0000"><div class="pt-ket" id="pt-tket">Ikut tercetak di struk pembeli</div></div>' : ''),
+      '<button type="button" class="pt-tb dua" data-a="salin" data-i="' + kode + '">Salin nomor</button><button type="button" class="pt-tb" data-a="terkirim" data-i="' + kode + '" id="pt-ok">Sudah Terkirim</button>');
+    var k = $('pt-tok'); if(k){ $('pt-ok').disabled = true; k.oninput = function(){ var n = this.value.replace(/\D/g, '').slice(0, 20); this.value = pisah(n); $('pt-ok').disabled = n.length !== 20; $('pt-tket').textContent = n.length && n.length < 20 ? 'Terisi ' + n.length + ' dari 20 angka' : 'Ikut tercetak di struk pembeli'; }; }
+  }
+  function tandai(kode){
+    var x = cari(kode); if(!x) return riwayat();
+    if(!x.k){
+      var tok = $('pt-tok') ? $('pt-tok').value.replace(/\D/g, '') : '';
+      if(x.i.digital.jenis === 'token' && tok.length !== 20) return;
+      pulsaKirim.push({ kode:kode, trx:x.t.id, tanggal:_todaySim(), jam:jam(), oleh:siapa(), modal:x.i.hpp, token:tok });
+      tambahLog('Pulsa', x.i.nama + ' terkirim', x.t.id + ' \u00b7 ' + x.i.digital.no);
+      SB.touch(); segar(); try { renderRiwayatPOS(); } catch(e){}
+    }
+    var lagi = belum().filter(function(b){ return b.t.id === x.t.id; })[0];
+    if(lagi){ kirim(lagi.i.barcode); showToast('\u2713 Terkirim. Lanjut yang berikutnya.'); } else selesai(kode);
+  }
+  function selesai(kode){
+    var x = cari(kode); if(!x || !x.k) return riwayat();
+    layar('Terkirim', '<div class="pt-besar"><small>' + aman(x.i.nama) + '</small><b>' + pisah(x.i.digital.no) + '</b></div>' + (x.k.token ? '<div class="pt-besar"><small>Token</small><b style="font-size:19px;letter-spacing:.5px">' + pisah(x.k.token) + '</b></div>' : '') +
+      '<div class="pt-br"><span>Transaksi</span><b>' + aman(x.t.id) + '</b></div><div class="pt-br"><span>Dikirim</span><b>' + formatTanggalID(x.k.tanggal) + ' ' + aman(x.k.jam) + '</b></div><div class="pt-br"><span>Oleh</span><b>' + aman(x.k.oleh) + '</b></div>' +
+      (owner() ? '<button type="button" class="pt-kecil" data-a="batal" data-i="' + kode + '">Batalkan status terkirim</button>' : ''),
+      '<button type="button" class="pt-tb dua" data-a="cetak" data-i="' + kode + '">Cetak Struk</button><button type="button" class="pt-tb" data-a="tutup">Selesai</button>');
+  }
+  function riwayat(){
+    var L = jualan().filter(function(x){ return !saring || (saring === 'belum') === !x.k; }).reverse(), n = L.length;
+    layar('Riwayat Pulsa & Token', seg('s', [['', 'Semua'], ['belum', 'Belum dikirim'], ['sudah', 'Terkirim']], saring) +
+      (n ? L.slice(0, 100).map(function(x){ return '<button type="button" class="pt-item" data-r="' + aman(x.i.barcode) + '"><em>' + (x.i.digital.jenis === 'pulsa' ? '\uD83D\uDCF1' : '\uD83D\uDCA1') + '</em><div><b>' + aman(x.i.nama) + '</b><small>' + pisah(x.i.digital.no) + ' \u00b7 ' + formatTanggalID(x.t.tanggal) + '</small></div><span class="pt-cap' + (x.k ? ' ok' : '') + '">' + (x.k ? 'Terkirim' : 'Belum dikirim') + '</span></button>'; }).join('') + (n > 100 ? '<div class="pt-ket" style="text-align:center">100 terbaru dari ' + n + '</div>' : '')
+        : '<div class="pt-ket" style="text-align:center;padding:24px 0">' + (saring === 'belum' ? 'Semua sudah dikirim.' : 'Belum ada transaksi.') + '</div>'), boleh() ? '<button type="button" class="pt-tb" data-a="mulai">+ Jual Pulsa / Token</button>' : '');
+  }
+
+  /* ---------- Owner: saldo dan harga ---------- */
+  function atur(){
+    if(!owner()) return;
+    if(!draf){ draf = {}; ['pulsa', 'token'].forEach(function(j){ var ada = ((pulsaSetelan.harga || {})[j] || []).map(function(x){ return x.slice(); }); NOMINAL[j].forEach(function(n){ if(!ada.some(function(x){ return x[0] === n; })) ada.push([n, 0, 0]); }); draf[j] = ada.sort(function(a, b){ return a[0] - b[0]; }); }); }
+    var log = saldoPulsa.slice(-3).reverse();
+    layar('Saldo & Harga', barisSaldo() + '<div class="pt-baris2"><input id="pt-isi" inputmode="numeric" autocomplete="off" placeholder="Nominal saldo" aria-label="Nominal saldo"><button type="button" class="pt-tb" data-a="isi">+ Isi</button><button type="button" class="pt-tb dua" data-a="samakan">Samakan</button></div><div class="pt-ket"><b>+ Isi</b> saat Anda top up. <b>Samakan</b> kalau saldonya beda dengan aplikasi agen: ketik saldo yang tampil di sana.</div>' +
+      (log.length ? '<div style="margin-bottom:10px">' + log.map(function(x){ return '<div class="pt-br" style="padding:5px 2px;font-size:12px"><span>' + formatTanggalID(x.tanggal) + ' \u00b7 ' + (x.tipe === 'isi' ? 'Isi saldo' : 'Disamakan') + '</span><b>' + (x.jumlah < 0 ? '\u2212' : '+') + fmtRp(Math.abs(x.jumlah)) + '</b></div>'; }).join('') + '</div>' : '') +
+      seg('h', JENIS, jenis) + '<div class="pt-hrg"><label>Nominal</label><label>Modal</label><label>Harga jual</label><label style="text-align:right">Untung</label></div>' +
+      draf[jenis].map(function(x, i){ return '<div class="pt-hrg">' + (x[3] ? '<input inputmode="numeric" data-p="' + i + ',0" placeholder="Nominal" value="' + (x[0] ? ribu(x[0]) : '') + '">' : '<b>' + ribu(x[0]) + '</b>') + '<input inputmode="numeric" data-p="' + i + ',1" placeholder="0" aria-label="Modal ' + ribu(x[0]) + '" value="' + (x[1] ? ribu(x[1]) : '') + '"><input inputmode="numeric" data-p="' + i + ',2" placeholder="0" aria-label="Harga jual ' + ribu(x[0]) + '" value="' + (x[2] ? ribu(x[2]) : '') + '"><i></i></div>'; }).join('') +
+      '<button type="button" class="pt-kecil" data-a="tambah">+ Nominal lain</button><div class="pt-ket">Yang modal atau harganya kosong tidak muncul di Kasir.</div>',
+      '<button type="button" class="pt-tb" data-a="simpan">Simpan Harga</button>');
+    var hitung = function(b, x){ var i = b.querySelector('i'), u = x[2] - x[1]; i.textContent = x[1] && x[2] ? (u < 0 ? '\u2212' : '') + ribu(Math.abs(u)) : ''; i.className = u < 0 ? 'min' : ''; };
+    $('pt-isi').oninput = function(){ var n = angka(this.value); this.value = this.value.replace(/\D/g, '') ? ribu(n) : ''; };
+    g.querySelectorAll('[data-p]').forEach(function(e){ var p = e.dataset.p.split(','), x = draf[jenis][p[0]]; hitung(e.parentNode, x); e.oninput = function(){ var n = angka(e.value); x[p[1]] = n; e.value = n ? ribu(n) : ''; hitung(e.parentNode, x); }; });
+  }
+  function catatSaldo(tipe){
+    if(!owner()) return;
+    var t = $('pt-isi').value.trim(), n = angka(t); if(!t || (tipe === 'isi' && !n)){ showToast('Isi nominal saldonya dulu.'); return; }
+    var j = tipe === 'isi' ? n : n - saldo(); if(!j){ showToast('Saldo sudah sama.'); return; }
+    saldoPulsa.push({ tanggal:_todaySim(), jam:jam(), tipe:tipe, jumlah:j, oleh:siapa() });
+    tambahLog('Pulsa', (tipe === 'isi' ? 'Isi saldo agen ' : 'Saldo agen disamakan jadi ') + fmtRp(n), ''); SB.touch(); atur(); showToast('\u2713 Saldo agen ' + fmtRp(saldo()));
+  }
+  function simpan(){
+    if(!owner()) return;
+    var salah = '', baru = {};
+    ['pulsa', 'token'].forEach(function(j){
+      var ada = {}; baru[j] = [];
+      draf[j].forEach(function(x){ if(!x[1] && !x[2]) return; if(!x[0]) salah = 'Isi nominalnya dulu.'; else if(!x[1] || !x[2]) salah = 'Nominal ' + ribu(x[0]) + ': isi modal dan harga jual.'; else if(ada[x[0]]) salah = 'Nominal ' + ribu(x[0]) + ' tertulis dua kali.'; ada[x[0]] = 1; baru[j].push([x[0], x[1], x[2]]); });
+    });
+    if(salah){ showToast('\u26A0 ' + salah); return; }
+    pulsaSetelan = Object.assign({}, pulsaSetelan, { harga:baru }); draf = null;
+    tambahLog('Pulsa', 'Harga pulsa & token diubah', ''); SB.touch(); jual(); showToast('\u2713 Harga tersimpan');
+  }
+
+  g.addEventListener('click', function(e){
+    if(e.target === g){ if(!draf) tutup(); return; }
+    var b = e.target.closest('button'); if(!b) return; var D = b.dataset;
+    if(D.j){ jenis = D.j; nomor = ''; pilih = 0; return jual(); }
+    if(D.h){ jenis = D.h; return atur(); }
+    if(D.n){ pilih = +D.n; g.querySelectorAll('.pt-nom').forEach(function(x){ x.classList.toggle('on', x === b); }); return cek(); }
+    if(D.s !== undefined){ saring = D.s; return riwayat(); }
+    if(D.r) return kirim(D.r);
+    var i = D.i;
+    switch(D.a){
+      case 'tutup': return tutup();
+      case 'jual': return jual();
+      case 'mulai': tutup(); navigateTo('pos'); return jual();
+      case 'cek': return konfirmasi();
+      case 'masuk': return masuk();
+      case 'riwayat': saring = ''; return riwayat();
+      case 'atur': return atur();
+      case 'isi': return catatSaldo('isi');
+      case 'samakan': return catatSaldo('samakan');
+      case 'tambah': draf[jenis].push([0, 0, 0, 1]); atur(); var l = g.querySelectorAll('.pt-hrg input[data-p$=",0"]'); if(l.length) l[l.length - 1].focus(); return;
+      case 'simpan': return simpan();
+      case 'salin': return salin(cari(i), b);
+      case 'terkirim': return tandai(i);
+      case 'cetak': var x = cari(i); tutup(); if(x) cetakStrukPOS(x.t.id); return;
+      case 'batal': return bukaConfirmModal('Batalkan status terkirim? Transaksi ini kembali ke Belum dikirim dan modalnya kembali ke saldo agen.', function(){ if(!owner()) return; pulsaKirim = pulsaKirim.filter(function(k){ return k.kode !== i; }); tambahLog('Pulsa', 'Status terkirim dibatalkan', i); SB.touch(); try { renderRiwayatPOS(); } catch(e){} kirim(i); segar(); }, { title:'Batalkan Terkirim', label:'Ya, Batalkan' });
+    }
+  });
+  function salin(x, b){
+    if(!x) return; var n = x.i.digital.no, ok = function(){ b.textContent = '\u2713 Disalin'; };
+    var cara2 = function(){ var t = document.createElement('textarea'); t.value = n; t.style.cssText = 'position:fixed;opacity:0'; g.appendChild(t); t.select(); try { document.execCommand('copy') ? ok() : showToast('Salin manual: ' + n); } catch(e){ showToast('Salin manual: ' + n); } t.remove(); };
+    if(navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(n).then(ok, cara2); else cara2();
+  }
+  /* setelah Bayar: langsung ke layar kirim. Struknya dicetak setelah terkirim supaya tokennya ikut. */
+  window.pulsaSetelahBayar = function(t){
+    var i = t.items.filter(function(x){ return x.digital; })[0]; if(!i) return;
+    $('pos-struk-modal').classList.remove('open'); kirim(i.barcode);
+  };
+
+  /* ---------- pintu masuk: Kasir dan Transaksi ---------- */
+  function segar(){
+    var bar = $('pos-kategori-bar'), c = $('pt-chip'), b = boleh();
+    if(bar && b && !c){ c = document.createElement('button'); c.type = 'button'; c.id = 'pt-chip'; c.className = 'pos-kat-chip'; c.textContent = '\u26A1 Pulsa & Token'; c.onclick = jual; bar.insertBefore(c, bar.children[1] || null); }
+    else if(c && !b) c.remove();
+    var n = b ? belum().length : 0, tt = $('pt-tunda');
+    if(bar && !tt){ tt = document.createElement('button'); tt.type = 'button'; tt.id = 'pt-tunda'; tt.onclick = function(){ saring = 'belum'; riwayat(); }; bar.parentNode.insertBefore(tt, bar.nextSibling); }
+    if(tt){ var h = '\u23F3<span>' + n + ' pulsa/token belum dikirim</span>Lihat \u203A'; if(tt._h !== h) tt.innerHTML = tt._h = h; tt.classList.toggle('ada', n > 0); }
+    var rf = document.querySelector('#rpos-panel-transaksi .us-filter');
+    if(rf && !$('pt-riw')){ var r = document.createElement('button'); r.type = 'button'; r.id = 'pt-riw'; r.className = 'btn secondary'; r.textContent = '\u26A1 Riwayat Pulsa & Token'; r.onclick = function(){ saring = ''; riwayat(); }; rf.parentNode.insertBefore(r, rf); }
+    if($('pt-riw')) $('pt-riw').style.display = b ? '' : 'none';
+  }
+  window.segarPulsa = segar;
+  var bangun = window.posBangunKategori; window.posBangunKategori = function(){ bangun.apply(this, arguments); segar(); };
+  var pindah = window.navigateTo; window.navigateTo = function(tab){
+    if(tab === 'pulsa'){ pindah.call(this, 'riwayatpos'); saring = ''; segar(); riwayat(); return; }
+    var h = pindah.apply(this, arguments); segar(); return h;
+  };
+  window.addEventListener('sb-berubah', function(){ setTimeout(segar, 0); });
+})();
+</script>
 <script>/* setelah login: Owner ke dashboard, lainnya ke Absen */
 (function(){ var asli = SB.login; SB.login = async function(u, p){ await asli(u, p); navigateTo(currentUser.role === 'Owner' ? 'dashboard' : 'absen'); renderShiftPanel(); }; })();
 </script>
@@ -26253,7 +26519,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-014656', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-020629', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
