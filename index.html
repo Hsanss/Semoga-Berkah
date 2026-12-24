@@ -22512,8 +22512,6 @@ function kdTambah(kode, exp, qty, masuk){
 </script>
 <style>
 @media screen and (max-width:768px){
-  .mb-alat{display:flex;gap:6px;margin:0 0 8px;}
-  .mb-alat button{flex:1;height:32px;min-height:0;padding:0 4px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);color:var(--ink);font:inherit;font-size:11.5px;font-weight:600;white-space:nowrap;cursor:pointer;}
   #fx-modal{position:fixed;inset:0;z-index:1100;display:none;align-items:flex-start;justify-content:center;background:rgba(0,0,0,.45);padding:56px 12px 12px;}
   #fx-modal.open{display:flex;}
   #fx-modal .fx-kotak{width:100%;max-height:100%;display:flex;flex-direction:column;background:var(--surface);color:var(--ink);border-radius:16px;padding:10px 12px;box-sizing:border-box;}
@@ -22780,14 +22778,19 @@ function kdTambah(kode, exp, qty, masuk){
       }]]);
   }
 
-  /* ---------- tombol di halaman Barang ---------- */
-  var saring = document.querySelector('#panel-masterbarang .us-filter');
-  if(saring){
-    var alat = document.createElement('div'); alat.className = 'mb-alat';
-    [['\uD83D\uDDD1 Rusak/Buang', formBuang], ['\uD83D\uDCA4 Tidak laku', formLaku], ['\uD83C\uDFF7 Label', formLabel]].forEach(function(t){
-      var b = document.createElement('button'); b.type = 'button'; b.textContent = t[0]; b.onclick = t[1]; alat.appendChild(b);
-    });
-    saring.parentNode.insertBefore(alat, saring.nextSibling);
+  /* ---------- Rusak/Buang, Tidak laku, Label: di dalam pilihan Status; saringan yang sedang dipakai tidak berubah ---------- */
+  var saring = document.querySelector('#panel-masterbarang .us-filter'), pilih = $('mb-filter-stok');
+  if(saring && pilih){
+    var buka3 = { 'alat-buang':formBuang, 'alat-laku':formLaku, 'alat-label':formLabel }, grup = document.createElement('optgroup'), tadi = '';
+    grup.label = 'Lainnya';
+    [['\uD83D\uDDD1 Rusak/Buang', 'alat-buang'], ['\uD83D\uDCA4 Tidak laku', 'alat-laku'], ['\uD83C\uDFF7 Label', 'alat-label']].forEach(function(t){ grup.appendChild(new Option(t[0], t[1])); });
+    pilih.appendChild(grup);
+    ['pointerdown','focusin','keydown'].forEach(function(n){ pilih.addEventListener(n, function(){ if(!buka3[pilih.value]) tadi = pilih.value; }); });
+    saring.addEventListener('change', function(e){
+      if(e.target !== pilih) return;
+      var fn = buka3[pilih.value]; if(!fn){ tadi = pilih.value; return; }
+      e.stopImmediatePropagation(); pilih.value = tadi; pilih.blur(); fn();
+    }, true);
   }
 })();
 </script>
@@ -26250,7 +26253,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-014325', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-014656', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
