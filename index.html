@@ -1,11 +1,20 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
+<script>/* Layar lebar (komputer/tablet): tampilkan rancangan HP di tengah, bukan tampilan komputer lama */
+if(window.top===window.self&&window.innerWidth>768){
+  window.stop();
+  document.documentElement.innerHTML='<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="robots" content="noindex"><meta name="theme-color" content="#17805f"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="favicon.svg"><title>Semoga Berkah</title><style>html,body{margin:0;height:100%;overflow:hidden;background:#0f2a22}body{display:flex;align-items:center;justify-content:center}.hp{width:414px;height:min(884px,calc(100% - 16px));box-sizing:border-box;padding:10px;border:2px solid #333;border-radius:40px;background:#000}iframe{display:block;width:100%;height:100%;border:0;border-radius:30px;background:#e8f5f0}@media(max-width:768px){.hp{width:100%;height:100%;padding:0;border:0;border-radius:0}iframe{border-radius:0}}</style></head><body><div class="hp"><iframe title="Semoga Berkah" allow="camera; microphone; geolocation; clipboard-read; clipboard-write; fullscreen; web-share"></iframe></div></body>';
+  /* ajakan pasang dari browser datang ke halaman luar: teruskan ke aplikasi di dalam */
+  window.addEventListener('beforeinstallprompt',function(e){ e.preventDefault(); window.__ajakan=e; try{ document.querySelector('iframe').contentWindow.__terimaAjakan(e); }catch(x){} });
+  window.addEventListener('appinstalled',function(){ window.__ajakan=null; try{ document.querySelector('iframe').contentWindow.dispatchEvent(new Event('appinstalled')); }catch(x){} });
+  document.querySelector('iframe').src=location.href;
+}</script>
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <script>window.SB_SERVER='https://semoga-berkah-server.hsansstore.workers.dev';
-if(top!==self&&location.hostname!=='localhost')document.documentElement.style.display='none'; /* tidak boleh ditampilkan di dalam situs lain */
+try{if(top!==self&&top.location.origin!==location.origin)throw 0;}catch(x){document.documentElement.style.display='none';} /* tidak boleh ditampilkan di dalam situs lain */
 (function(){var asli=window.fetch;window.fetch=function(u,o){return asli.call(window,typeof u==='string'&&u.indexOf('/api/')===0?SB_SERVER+u:u,o);};})();</script>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#17805f">
@@ -26222,6 +26231,8 @@ window.addEventListener('load', function(){
   if(tempat) tempat.insertBefore(t, tempat.firstChild);
   function atur(){ t.classList.toggle('ada', !terpasang && (hp || !!ajakan)); }
   window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); ajakan = e; atur(); });
+  window.__terimaAjakan = function(e){ ajakan = e; atur(); };   /* dari bingkai layar lebar */
+  try { if(window.top !== window && window.top.__ajakan) ajakan = window.top.__ajakan; } catch(e){}
   window.addEventListener('appinstalled', function(){ terpasang = true; ajakan = null; atur(); showToast('\u2713 Aplikasi terpasang. Buka dari layar HP.'); });
   t.onclick = function(){
     if(ajakan){ var a = ajakan; ajakan = null; a.prompt(); return; }
@@ -26237,7 +26248,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-010522', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-013103', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
