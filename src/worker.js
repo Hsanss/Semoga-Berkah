@@ -27,7 +27,7 @@ const TULIS_COLL = {
   berasLog: ['beras', 'riwayathasil', 'prosespanen', 'giling', 'riwayat', 'piutang'],
   panenLog: ['panen', 'prosespanen'], nimbangLog: ['nimbang', 'panen'], musimTanam: ['musim', 'panen', 'prosespanen'],
   fotoBarang: ['masterbarang'], absensi: ['absen', 'rekapabsen'], alatKerja: ['traktor'], alatKas: ['traktor'],
-  berkasAkun: ['OWNER'], perangkatAkun: ['*'], jadwalHarga: ['harga'], logAktivitas: ['*']
+  berkasAkun: ['OWNER'], perangkatAkun: ['*'], pulsaKirim: ['pos', 'riwayatpos'], saldoPulsa: ['OWNER'], jadwalHarga: ['harga'], logAktivitas: ['*']
 };
 const TULIS_KV = {
   permissionMatrix: ['OWNER'], aksesAkun: ['OWNER'], profilAkun: ['OWNER'], keamanan: ['OWNER'],
@@ -41,10 +41,11 @@ const TULIS_KV = {
   posCounter: ['*'], antrianCounter: ['*'], shiftCounter: ['*'], supplierCounter: ['*'], pembelianCounter: ['*'],
   gilingCounter: ['*'], pgCounter: ['*'], holdCounter: ['*'], panenCounter: ['*'], nimbangCounter: ['*'],
   musimCounter: ['*'], daftarBelanjaCounter: ['*'], alatKerjaCounter: ['*'], alatKasCounter: ['*'],
-  absenSetelan: ['OWNER'], gajiSetelan: ['OWNER'], pembelianSetelan: ['OWNER'], alatSetelan: ['OWNER'], daftarBelanja: ['pembelian']
+  absenSetelan: ['OWNER'], gajiSetelan: ['OWNER'], pembelianSetelan: ['OWNER'], alatSetelan: ['OWNER'], pulsaSetelan: ['OWNER'],
+  dataKedaluwarsa: ['masterbarang', 'pembelian'], daftarBelanja: ['pembelian']
 };
 /* catatan yang hanya boleh dihapus Owner */
-const HAPUS_OWNER = new Set(['semuaTransaksiPOS', 'semuaTransaksiGiling', 'riwayatPembayaran', 'riwayatPembelian', 'riwayatShift', 'riwayatOpname', 'absensi']);
+const HAPUS_OWNER = new Set(['semuaTransaksiPOS', 'semuaTransaksiGiling', 'riwayatPembayaran', 'riwayatPembelian', 'riwayatShift', 'riwayatOpname', 'absensi', 'pulsaKirim']);
 /* catatan milik satu akun: selain Owner hanya boleh menulis miliknya sendiri */
 const MILIK_SENDIRI = { absensi: 'username', perangkatAkun: 'username', logAktivitas: 'uname' };
 
