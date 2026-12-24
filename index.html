@@ -1864,6 +1864,7 @@ td .ab-bd-row{justify-content:flex-start;margin:0 0 6px}
 .ah-ringkas{margin-top:12px;background:var(--surface2);border-radius:12px;padding:10px 12px}
 .ah-baris{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:3px 0}
 .ah-baris span{color:var(--muted)}
+#ah-btn:disabled{opacity:.4;cursor:not-allowed}
 #ab-hapus-modal .ab-cek{align-items:flex-start;padding:8px 0}
 .as-bh-akun{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;margin-bottom:4px}
 .bh-absen-tag{background:rgba(43,181,131,.15);color:#15805b;border-radius:99px;padding:0 6px;font-weight:700;font-size:10.5px}
@@ -15068,8 +15069,20 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     var aksi='';
     if(currentUser.role==='Owner' && curiga(r)) aksi='<button class="btn" type="button" onclick="tandaiAbsenDicek(\''+r.id+'\')">✓ Sudah saya cek, wajar</button>';
     if(r.dicek) aksi='<div class="rp-sub">Dicek oleh @'+esc(r.dicek.oleh)+' · '+esc(r.dicek.waktu)+'</div>';
+    if(currentUser.role==='Owner') aksi+='<button class="btn secondary ab-hapus-satu" type="button" style="color:var(--red);" onclick="hapusAbsen(\''+r.id+'\')">Hapus absen ini</button>';
     document.getElementById('ab-foto-isi').innerHTML='<div class="ab-bd-row" style="margin-bottom:10px;">'+badgeTanda(r)+'</div><div class="ab-det-dua">'+blok('masuk','Masuk')+blok('pulang','Pulang')+'</div>'+(aksi?'<div class="btn-row" style="margin-top:12px;">'+aksi+'</div>':'');
     document.getElementById('ab-foto-modal').classList.add('open');
+  };
+  window.hapusAbsen=function(id){
+    if(currentUser.role!=='Owner'){ showToast('Hanya pemilik yang bisa menghapus data absen.'); return; }
+    var r=semua().find(function(x){return x.id===id;}); if(!r) return;
+    bukaConfirmModal('Hapus absen '+(r.nama||r.username)+' tanggal '+formatTanggalID(r.tanggal)+'? Foto dan jamnya ikut hilang, hari itu tidak dihitung lagi di gaji, dan tidak bisa dikembalikan.',function(){
+      absensi=absensi.filter(function(x){ return x.id!==id; });
+      tambahLog('Absen','Hapus absen '+(r.nama||r.username),r.tanggal);
+      document.getElementById('ab-foto-modal').classList.remove('open');
+      renderRekapAbsen(); try{ renderAbsen(); }catch(e){}
+      SB.touch(); showToast('✓ Absen dihapus');
+    },{title:'Hapus Absen',label:'Ya, Hapus'});
   };
   window.tandaiAbsenDicek=function(id){
     if(currentUser.role!=='Owner') return;
@@ -15351,8 +15364,8 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     if(currentUser.role!=='Owner'){ showToast('Hanya pemilik yang bisa menghapus data absen.'); return; }
     if(!semua().length){ showToast('Belum ada data absen.'); return; }
     var tua=semua().reduce(function(a,r){ return r.tanggal<a?r.tanggal:a; },'9999');
-    setVal('ah-dari',tua); setVal('ah-sampai',kemarin());
-    document.getElementById('ah-sampai').max=kemarin();
+    setVal('ah-dari',tua); setVal('ah-sampai',tua>kemarin()?hariIni():kemarin());
+    document.getElementById('ah-sampai').max=hariIni();
     document.querySelector('input[name="ah-mode"][value="foto"]').checked=true;
     hitungHapusPeriode();
     document.getElementById('ab-hapus-modal').classList.add('open');
@@ -15362,7 +15375,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     var err='';
     if(!d||!s) err='Isi tanggal dari dan sampai.';
     else if(d>s) err='Tanggal "dari" harus sebelum "sampai".';
-    else if(s>=hariIni()) err='Tanggal "sampai" paling lambat kemarin (absen hari ini masih berjalan).';
+    else if(s>hariIni()) err='Tanggal "sampai" paling lambat hari ini.';
     if(err){ el.innerHTML='<div class="ab-merah">'+esc(err)+'</div>'; btn.disabled=true; return; }
     var list=listPeriode(), foto=0, byte=0, orang={};
     list.forEach(function(r){ orang[r.username]=1; ['masuk','pulang'].forEach(function(k){ if(r[k]&&r[k].foto){ foto++; byte+=r[k].foto.length; } }); });
@@ -15373,6 +15386,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       '<div class="ah-baris"><span>Ruang yang dibebaskan</span><b>± '+(hemat>1048576?(hemat/1048576).toFixed(1)+' MB':Math.max(1,Math.round(hemat/1024))+' KB')+'</b></div>';
     btn.disabled=!(mode==='semua'?list.length:foto);
     if(btn.disabled) el.innerHTML+='<div class="rp-sub" style="margin-top:6px;">'+(list.length?'Foto di periode ini sudah dihapus semua.':'Tidak ada absen di periode ini.')+'</div>';
+    else if(s===hariIni()&&list.some(function(r){return r.tanggal===s;})) el.innerHTML+='<div class="ab-merah" style="margin-top:6px;">Termasuk absen hari ini.</div>';
   };
   function rekapGaji(list){
     var per={};
@@ -26519,7 +26533,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-020629', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-022448', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
