@@ -6916,7 +6916,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       document.getElementById('barang-modal-judul').textContent = 'Edit Barang';
       modeEl.value = barcode;
       setVal('barang-barcode', b.barcode);
-      document.getElementById('barang-barcode').disabled = true;
+      document.getElementById('barang-barcode').disabled = currentUser.role !== 'Owner';   /* ganti barcode ikut mengubah riwayat: Owner saja */
       setVal('barang-nama', b.nama);
       setVal('barang-kategori', b.kategori);
       if(daftarSatuanBaku.includes(b.satuan)){
@@ -6947,12 +6947,38 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     }
     _fotoBaru = undefined; fotoTampilkan(barcode ? (fotoMap()[barcode] || '') : '', '');
     document.getElementById('barang-modal').classList.add('open');
-    setTimeout(()=> document.getElementById('barang-barcode').focus(), 150);
+    if(!barcode) setTimeout(()=> document.getElementById('barang-barcode').focus(), 150);
   }
 
   function tutupModalBarang(){
     document.getElementById('barang-modal').classList.remove('open');
   }
+
+  /* Ganti barcode: semua catatan yang memakai kode lama ikut pindah. riwayat=false hanya isian di HP ini. */
+  function pindahKode(lama, baru, riwayat){
+    let n = 0;
+    const telusur = x=>{
+      if(!x || typeof x !== 'object') return;
+      if(Array.isArray(x)){ x.forEach(telusur); return; }
+      if(x.barcode === lama){ x.barcode = baru; n++; }
+      for(const k in x) if(x[k] && typeof x[k] === 'object') telusur(x[k]);
+    };
+    [keranjangPOS, keranjangPembelian].forEach(telusur);
+    [opnameDraf, opnameDasar, opnameHitung, pbSaranQty].forEach(o=>{ if(lama in o){ o[baru] = o[lama]; delete o[lama]; n++; } });
+    if(riwayat){
+      [stokLog, semuaTransaksiPOS, holdList, riwayatPembelian, riwayatOpname, daftarBelanja, fotoBarang].forEach(telusur);
+      if(dataKedaluwarsa[lama]){ dataKedaluwarsa[baru] = dataKedaluwarsa[lama]; delete dataKedaluwarsa[lama]; n++; }
+    }
+    return n;
+  }
+  /* Catatan dari HP lain yang masih memakai kode lama disusulkan; riwayat hanya dirapikan Owner. */
+  function susulkanKode(){
+    if(!currentUser) return;
+    const ada = new Set(masterBarang.map(b=>b.barcode)); let n = 0;
+    masterBarang.forEach(b=>(b.kodeLama || []).forEach(k=>{ if(!ada.has(k)) n += pindahKode(k, b.barcode, currentUser.role === 'Owner'); }));
+    if(n){ renderKeranjangPOS(); SB.touch(); }
+  }
+  window.addEventListener('sb-berubah', ()=>{ clearTimeout(susulkanKode._t); susulkanKode._t = setTimeout(susulkanKode, 400); });
 
   function simpanBarang(btn){
     const modeBarcode = getVal('barang-modal-mode-barcode');
@@ -6975,14 +7001,23 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     { const fotoAkhir = _fotoBaru !== undefined ? _fotoBaru : (modeBarcode ? (fotoMap()[modeBarcode] || '') : '');
       if(!fotoAkhir){ alert('Foto barang wajib diisi. Ambil atau pilih foto barang terlebih dahulu.'); return; } }
     if(modeBarcode && !masterBarang.some(x=>x.barcode === modeBarcode)){ alert('Barang yang diedit sudah tidak ada (mungkin dihapus pengguna lain).'); return; }
-    if(!modeBarcode && masterBarang.some(b=>b.barcode.toLowerCase() === barcode.toLowerCase())){
+    const gantiKode = !!modeBarcode && barcode !== modeBarcode;
+    if(gantiKode && currentUser.role !== 'Owner'){ alert('Hanya Owner yang bisa mengganti barcode.'); return; }
+    if((gantiKode || !modeBarcode) && /['"\\<>&]/.test(barcode)){ alert('Barcode hanya boleh berisi huruf, angka, spasi, titik, atau strip.'); return; }
+    if(masterBarang.some(b=>b.barcode !== modeBarcode && b.barcode.toLowerCase() === barcode.toLowerCase())){
       alert('Barcode "' + barcode + '" sudah dipakai barang lain.');
       return;
     }
 
     withLoading(()=>{
+      if(gantiKode || !modeBarcode) masterBarang.forEach(x=>{ if(x.kodeLama && x.kodeLama.includes(barcode)) x.kodeLama = x.kodeLama.filter(k=>k !== barcode); });
       if(modeBarcode){
         const b = masterBarang.find(x=>x.barcode === modeBarcode);
+        if(gantiKode){
+          b.barcode = barcode; b.kodeLama = (b.kodeLama || []).filter(k=>k !== modeBarcode).concat(modeBarcode);
+          pindahKode(modeBarcode, barcode, true);
+          tambahLog('Master', 'Ganti barcode: ' + nama, modeBarcode + ' → ' + barcode);
+        }
         if(b.stok !== stok) _logStok(b.barcode, Math.round((stok - b.stok) * 1000) / 1000, 'Koreksi', 'Edit master barang (stok ' + b.stok + ' → ' + stok + ')');
         Object.assign(b, { barcode, nama, kategori, satuan, stok, stokMin, hpp, jual1, jual2 });
       } else {
@@ -7000,7 +7035,8 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       renderMasterBarang();
       renderMasterKategoriSatuan();
       tambahLog('Master', (modeBarcode?'Edit':'Tambah')+' barang: '+nama, 'Stok: '+stok+', HPP: '+fmtRp(hpp));
-      showToast(modeBarcode ? '✓ Barang diperbarui' : '✓ Barang ditambahkan');
+      showToast(gantiKode ? '✓ Barcode diganti' : modeBarcode ? '✓ Barang diperbarui' : '✓ Barang ditambahkan');
+      SB.touch();
     }, { button: btn });
   }
 
@@ -8033,6 +8069,12 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     '</div>';
   }
 
+  /* Komputer: kursor kembali ke kolom cari. HP: jangan, karena keyboard ikut muncul (alat scan yang menekan Enter tetap lanjut). */
+  function fokusCariPOS(){
+    const el = document.getElementById('pos-scan-input');
+    if(window.innerWidth > 768 && !window.matchMedia('(pointer:coarse)').matches){ el.focus(); return; }
+    if(!(window.event && window.event.type === 'keydown')) el.blur();
+  }
   function tambahItemPOS(barcode){
     if(shiftBelumBuka()) return;
     const b = masterBarang.find(x=>x.barcode === barcode);
@@ -8052,7 +8094,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
 
     setVal('pos-scan-input', '');
     posUpdateClearBtn();
-    document.getElementById('pos-scan-input').focus();
+    fokusCariPOS();
     renderKeranjangPOS();
   }
 
@@ -8482,7 +8524,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
 
   function tutupPosStrukModal(){
     document.getElementById('pos-struk-modal').classList.remove('open');
-    document.getElementById('pos-scan-input').focus();
+    fokusCariPOS();
   }
 
   /* ================================================================
@@ -26533,7 +26575,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-022448', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-023149', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
