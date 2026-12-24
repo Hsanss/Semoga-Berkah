@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#34c795"/>
+      <stop offset="1" stop-color="#0f6b4c"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+
+  <!-- pola bintang 8 (motif islami), samar di latar -->
+  <g fill="#ffffff" opacity=".09">
+    <path d="M64 24 L72 44 L92 36 L84 56 L104 64 L84 72 L92 92 L72 84 L64 104 L56 84 L36 92 L44 72 L24 64 L44 56 L36 36 L56 44 Z"/>
+  </g>
+
+  <!-- bulan sabit & bintang -->
+  <mask id="sabit"><rect width="128" height="128" fill="#fff"/><circle cx="70" cy="15" r="9.5" fill="#000"/></mask>
+  <circle cx="63" cy="17" r="11.5" fill="#ffd95a" mask="url(#sabit)"/>
+  <path d="M82 11 L84 16.2 L89.6 16.5 L85.2 20 L86.7 25.4 L82 22.3 L77.3 25.4 L78.8 20 L74.4 16.5 L80 16.2 Z" fill="#ffd95a"/>
+
+  <!-- bulir beras tumpah -->
+  <g fill="#fff8e1">
+    <ellipse cx="20" cy="112" rx="5" ry="2.4" transform="rotate(-20 20 112)"/>
+    <ellipse cx="31" cy="117" rx="5" ry="2.4" transform="rotate(10 31 117)"/>
+    <ellipse cx="105" cy="115" rx="5" ry="2.4" transform="rotate(25 105 115)"/>
+    <ellipse cx="115" cy="109" rx="5" ry="2.4" transform="rotate(-10 115 109)"/>
+  </g>
+
+  <!-- karung beras -->
+  <g transform="translate(9 18) scale(.86)">
+    <path d="M40 40 C34 52 28 66 28 84 C28 104 40 112 64 112 C88 112 100 104 100 84 C100 66 94 52 88 40 Z" fill="#f3dfa8"/>
+    <path d="M88 40 C94 52 100 66 100 84 C100 104 88 112 64 112 C84 108 90 98 90 82 C90 66 90 52 88 40Z" fill="#dcc283"/>
+    <path d="M42 40 C42 30 48 26 52 22 L76 22 C80 26 86 30 86 40 Z" fill="#f3dfa8"/>
+    <path d="M52 22 L44 14 C50 16 56 20 58 22Z M76 22 L84 14 C78 16 72 20 70 22Z" fill="#e8cf8f"/>
+    <rect x="40" y="36" width="48" height="7" rx="3.5" fill="#c9a24a"/>
+
+    <!-- label berbentuk lengkung masjid -->
+    <path d="M42 98 L42 66 C42 58 52 54 64 46 C76 54 86 58 86 66 L86 98 Z" fill="#1b8a63"/>
+
+    <!-- padi -->
+    <path d="M64 92 L64 62" stroke="#f6e7b0" stroke-width="2.6" stroke-linecap="round"/>
+    <g fill="#ffd95a">
+      <ellipse cx="64" cy="59" rx="3.6" ry="6"/>
+      <ellipse cx="57.5" cy="66" rx="3.3" ry="5.6" transform="rotate(-35 57.5 66)"/>
+      <ellipse cx="70.5" cy="66" rx="3.3" ry="5.6" transform="rotate(35 70.5 66)"/>
+      <ellipse cx="56" cy="76" rx="3.3" ry="5.6" transform="rotate(-40 56 76)"/>
+      <ellipse cx="72" cy="76" rx="3.3" ry="5.6" transform="rotate(40 72 76)"/>
+      <ellipse cx="58" cy="86" rx="3" ry="5" transform="rotate(-42 58 86)"/>
+      <ellipse cx="70" cy="86" rx="3" ry="5" transform="rotate(42 70 86)"/>
+    </g>
+  </g>
+</svg>

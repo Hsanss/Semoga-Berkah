@@ -1,23 +1,18 @@
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "semoga-berkah-app",
+  // Nama ini harus sama dengan nama Worker di Cloudflare
+  "name": "semoga-berkah",
   "main": "src/worker.js",
-  "compatibility_date": "2026-12-01",
+  "compatibility_date": "2026-12-17",
   "workers_dev": true,
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS",
-    "run_worker_first": ["/api/*"]
+  // Alamat aplikasi. Server hanya melayani halaman ini
+  "vars": { "HALAMAN": "https://hsanss.github.io/Semoga-Berkah/" },
+  // Database dibuat otomatis oleh Cloudflare saat pemasangan pertama
+  "d1_databases": [{ "binding": "DB", "database_name": "semoga-berkah-data" }],
+  "durable_objects": {
+    "bindings": [{ "name": "KABAR", "class_name": "Kabar" }]
   },
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "semoga-berkah-db",
-      "database_id": "39afa13b-7f88-4d9b-9aad-3b31e2a38161",
-      "migrations_dir": "migrations"
-    }
-  ],
-  // Asisten data (khusus Owner) untuk pertanyaan di luar pola hitungan aplikasi
-  "ai": { "binding": "AI" },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Kabar"] }],
+  // Variabel yang diisi lewat dashboard tidak dihapus saat ada pembaruan
+  "keep_vars": true,
   "observability": { "enabled": true }
 }
