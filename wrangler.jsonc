@@ -1,6 +1,6 @@
 {
   // Nama ini harus sama dengan nama Worker di Cloudflare
-  "name": "semoga-berkah",
+  "name": "semoga-berkah-server",
   "main": "src/worker.js",
   "compatibility_date": "2026-12-17",
   "workers_dev": true,

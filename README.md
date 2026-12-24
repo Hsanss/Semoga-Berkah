@@ -3,7 +3,7 @@
 Aplikasi penggilingan padi, kasir, sawah, traktor, dan absensi.
 
 - **Aplikasi:** https://hsanss.github.io/Semoga-Berkah/ (GitHub Pages)
-- **Server:** Cloudflare Worker `semoga-berkah` dengan database D1 `semoga-berkah-data`
+- **Server:** Cloudflare Worker `semoga-berkah-server` dengan database D1 `semoga-berkah-data`
 
 | File | Isi |
 |---|---|

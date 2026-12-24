@@ -4,7 +4,7 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<script>window.SB_SERVER='https://semoga-berkah.hsansstore.workers.dev';
+<script>window.SB_SERVER='https://semoga-berkah-server.hsansstore.workers.dev';
 if(top!==self&&location.hostname!=='localhost')document.documentElement.style.display='none'; /* tidak boleh ditampilkan di dalam situs lain */
 (function(){var asli=window.fetch;window.fetch=function(u,o){return asli.call(window,typeof u==='string'&&u.indexOf('/api/')===0?SB_SERVER+u:u,o);};})();</script>
 <meta name="robots" content="noindex">
@@ -26237,7 +26237,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-005805', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-010522', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
