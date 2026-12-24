@@ -3,6 +3,17 @@
 const SIMPANAN = 'semoga-berkah-1', RUMAH = self.registration.scope;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+/* Pembaca tulisan kemasan (js/ocr): cukup diunduh sekali, sesudah itu dari simpanan HP */
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || !e.request.url.startsWith(RUMAH + 'js/ocr/')) return;
+  e.respondWith((async () => {
+    const c = await caches.open('semoga-berkah-ocr-7'), ada = await c.match(e.request.url);
+    if (ada) return ada;
+    const r = await fetch(e.request);
+    if (r.ok) e.waitUntil(c.put(e.request.url, r.clone()).catch(() => {}));
+    return r;
+  })());
+});
 self.addEventListener('fetch', e => {
   if (e.request.mode !== 'navigate' || e.request.url.split(/[?#]/)[0] !== RUMAH) return;
   e.respondWith((async () => {

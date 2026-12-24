@@ -19103,6 +19103,167 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
 }
 </style>
 <script>
+/* Mata kamera Kasir: (1) ciri khas gambar kemasan, (2) tulisan di kemasan. Semua dihitung di HP, foto tidak dikirim. */
+window.MataBarang = (function(){
+  /* ---------- 1. ciri khas: titik sudut + pola terang-gelap di sekitarnya, tahan putar dan jarak ---------- */
+  var POLA = [], acak = 12345;
+  function rnd(){ acak = (acak * 1103515245 + 12345) & 0x7fffffff; return acak / 0x7fffffff; }
+  function norm(){ var a = 0; for(var i = 0; i < 6; i++) a += rnd(); return Math.max(-12, Math.min(12, (a - 3) * 7.5)); }
+  for(var i = 0; i < 256; i++) POLA.push([norm(), norm(), norm(), norm()]);
+  var LING = [[0,-3],[1,-3],[2,-2],[3,-1],[3,0],[3,1],[2,2],[1,3],[0,3],[-1,3],[-2,2],[-3,1],[-3,0],[-3,-1],[-2,-2],[-1,-3]];
+  var kv = document.createElement('canvas'), kg = kv.getContext('2d', { willReadFrequently:true });
+  function abu(src, x, y, l, t, lebar, tinggi){
+    kv.width = lebar; kv.height = tinggi; kg.fillStyle = '#fff'; kg.fillRect(0, 0, lebar, tinggi); kg.drawImage(src, x, y, l, t, 0, 0, lebar, tinggi);
+    var p = kg.getImageData(0, 0, lebar, tinggi).data, a = new Float32Array(lebar * tinggi);
+    for(var i = 0; i < a.length; i++) a[i] = p[i*4] * .3 + p[i*4+1] * .59 + p[i*4+2] * .11;
+    return a;
+  }
+  function halus(a, w, h){   /* rata-rata 5x5 supaya bintik kamera tidak mengganggu */
+    var t = new Float32Array(a.length), o = new Float32Array(a.length), x, y;
+    for(y = 0; y < h; y++) for(x = 2; x < w - 2; x++){ var i = y*w + x; t[i] = (a[i-2] + a[i-1] + a[i] + a[i+1] + a[i+2]) / 5; }
+    for(y = 2; y < h - 2; y++) for(x = 0; x < w; x++){ var j = y*w + x; o[j] = (t[j-2*w] + t[j-w] + t[j] + t[j+w] + t[j+2*w]) / 5; }
+    return o;
+  }
+  function sudut(a, w, h, maks){
+    var skor = new Float32Array(a.length), T = 14, x, y, k, tepi = 18, titik = [];
+    var off = LING.map(function(p){ return p[1]*w + p[0]; });
+    for(y = tepi; y < h - tepi; y++) for(x = tepi; x < w - tepi; x++){
+      var i = y*w + x, c = a[i], n = 0, g = 0;
+      var a0 = a[i+off[0]] - c, a8 = a[i+off[8]] - c, a4 = a[i+off[4]] - c, a12 = a[i+off[12]] - c;
+      if((a0 > T) + (a8 > T) + (a4 > T) + (a12 > T) < 2 && (a0 < -T) + (a8 < -T) + (a4 < -T) + (a12 < -T) < 2) continue;
+      for(k = 0; k < 25; k++){ var d = a[i+off[k & 15]] - c, s = d > T ? 1 : d < -T ? -1 : 0; if(s && s === g) n++; else { g = s; n = s ? 1 : 0; } if(n >= 9) break; }
+      if(n < 9) continue;
+      var j = 0; for(k = 0; k < 16; k++) j += Math.abs(a[i+off[k]] - c);
+      skor[i] = j;
+    }
+    for(y = tepi; y < h - tepi; y++) for(x = tepi; x < w - tepi; x++){
+      var q = y*w + x, v = skor[q]; if(!v) continue;
+      if(v >= skor[q-1] && v > skor[q+1] && v >= skor[q-w] && v > skor[q+w] && v >= skor[q-w-1] && v > skor[q+w+1] && v >= skor[q-w+1] && v > skor[q+w-1]) titik.push([x, y, v]);
+    }
+    /* sebar merata: tiap kotak 32 px hanya menyumbang yang terkuat */
+    var petak = {}; titik.sort(function(m, n){ return n[2] - m[2]; });
+    var jatah = Math.max(3, Math.ceil(maks / ((w/32) * (h/32)) * 2));
+    return titik.filter(function(p){ var key = (p[0] >> 5) + ',' + (p[1] >> 5); petak[key] = (petak[key] || 0) + 1; return petak[key] <= jatah; }).slice(0, maks);
+  }
+  function ciriKhas(src, x, y, l, t, sisi, maks){
+    var hasil = { x:[], y:[], d:[], u:[] }, skala = sisi / Math.max(l, t);
+    for(var tk = 0; tk < 5; tk++, skala /= 1.3){
+      var w = Math.round(l * skala), h = Math.round(t * skala); if(Math.min(w, h) < 60) break;
+      var a = abu(src, x, y, l, t, w, h), b = halus(a, w, h);
+      sudut(a, w, h, Math.round(maks / (tk + 1.6))).forEach(function(p, urutan){
+        var i = p[1]*w + p[0], mx = 0, my = 0, u, v;
+        for(v = -9; v <= 9; v += 1) for(u = -9; u <= 9; u += 1){ if(u*u + v*v > 81) continue; var c = b[i + v*w + u]; mx += u*c; my += v*c; }
+        var s = Math.atan2(my, mx), cs = Math.cos(s), sn = Math.sin(s), d = new Uint32Array(8);
+        for(var k = 0; k < 256; k++){
+          var q = POLA[k];
+          var p1 = b[i + Math.round(q[0]*sn + q[1]*cs)*w + Math.round(q[0]*cs - q[1]*sn)], p2 = b[i + Math.round(q[2]*sn + q[3]*cs)*w + Math.round(q[2]*cs - q[3]*sn)];
+          if(p1 < p2) d[k >> 5] |= 1 << (k & 31);
+        }
+        hasil.x.push(p[0] / skala); hasil.y.push(p[1] / skala); hasil.d.push(d); hasil.u.push(urutan);
+      });
+    }
+    return hasil;
+  }
+  function bit(v){ v -= (v >>> 1) & 0x55555555; v = (v & 0x33333333) + ((v >>> 2) & 0x33333333); return (((v + (v >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24; }
+  function jarak(a, b, batas){ var n = bit(a[0]^b[0]) + bit(a[1]^b[1]) + bit(a[2]^b[2]); if(n > batas) return 999; return n + bit(a[3]^b[3]) + bit(a[4]^b[4]) + bit(a[5]^b[5]) + bit(a[6]^b[6]) + bit(a[7]^b[7]); }
+  /* saringan cepat: hanya titik terkuat, tanpa cek letak. Untuk memilih beberapa calon dari banyak barang. */
+  function kilat(A, B){
+    var n = 0, i, j, calon = []; for(j = 0; j < B.d.length; j++) if(B.u[j] < 50) calon.push(B.d[j]);
+    for(i = 0; i < A.d.length; i++){
+      if(A.u[i] >= 35) continue; var d1 = 999, d2 = 999;
+      for(j = 0; j < calon.length; j++){ var d = jarak(A.d[i], calon[j], 40); if(d < d1){ d2 = d1; d1 = d; } else if(d < d2) d2 = d; }
+      if(d1 < 70) n += (d1 < 50 ? 2 : 1) + (d1 < .8 * d2 ? 1 : 0);
+    }
+    return n;
+  }
+  /* jumlah titik yang cocok DAN letaknya konsisten (satu geseran + putaran + skala yang sama) */
+  function cocok(A, B){
+    var ps = [], i, j;
+    for(i = 0; i < A.d.length; i++){
+      var d1 = 999, d2 = 999, m = -1;
+      for(j = 0; j < B.d.length; j++){
+        var d = jarak(A.d[i], B.d[j], 64); if(d >= d2) continue;
+        if(d < d1){ if(m < 0 || Math.abs(B.x[j]-B.x[m]) + Math.abs(B.y[j]-B.y[m]) > 8) d2 = d1; d1 = d; m = j; }
+        else if(Math.abs(B.x[j]-B.x[m]) + Math.abs(B.y[j]-B.y[m]) > 8) d2 = d;
+      }
+      if(d1 <= 64 && d1 < .85 * d2) ps.push([A.x[i], A.y[i], B.x[m], B.y[m], d1]);
+    }
+    if(ps.length < 6) return 0;
+    ps.sort(function(m, n){ return m[4] - n[4]; }); ps = ps.slice(0, 120);
+    var terbaik = 0, pakai = Math.min(ps.length, 40);
+    for(i = 0; i < pakai; i++) for(j = i + 1; j < pakai; j++){
+      var p = ps[i], q = ps[j], ax = q[0]-p[0], ay = q[1]-p[1], bx = q[2]-p[2], by = q[3]-p[3], na = ax*ax + ay*ay;
+      if(na < 400 || bx*bx + by*by < 400) continue;
+      var c = (ax*bx + ay*by) / na, s = (ax*by - ay*bx) / na, k = Math.sqrt(c*c + s*s); if(k < .15 || k > 6) continue;
+      var tol = Math.max(5, 9 * k), sel = {}, n = 0;
+      for(var z = 0; z < ps.length; z++){
+        var r = ps[z], dx = r[0]-p[0], dy = r[1]-p[1], ex = p[2] + c*dx - s*dy - r[2], ey = p[3] + s*dx + c*dy - r[3];
+        if(ex*ex + ey*ey > tol*tol) continue;
+        var kk = Math.round(r[2]/5) + ',' + Math.round(r[3]/5); if(!sel[kk]){ sel[kk] = 1; n++; }   /* titik yang sama tidak dihitung dua kali */
+      }
+      if(n > terbaik) terbaik = n;
+    }
+    return terbaik;
+  }
+
+  /* ---------- 2. tulisan ---------- */
+  var UMUM = /^(ml|ltr|liter|gram|gr|kg|pcs|pack|box|dus|isi|rasa|ukuran|new|baru|the|dan|dengan|netto|neto|berat|bersih|indonesia|halal|produk|asli|original)$/;
+  function kata(s){ return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(function(k){ return k.length >= 3 && !/^\d+(ml|gr?|kg|l)?$/.test(k) && !UMUM.test(k); }); }
+  function beda(a, b, maks){
+    if(Math.abs(a.length - b.length) > maks) return maks + 1;
+    var p = [], i, j; for(j = 0; j <= b.length; j++) p[j] = j;
+    for(i = 1; i <= a.length; i++){ var k = p[0]; p[0] = i; for(j = 1; j <= b.length; j++){ var t = p[j]; p[j] = Math.min(p[j] + 1, p[j-1] + 1, k + (a[i-1] === b[j-1] ? 0 : 1)); k = t; } }
+    return p[b.length];
+  }
+  /* daftar: [{kunci, nama}] -> [{kunci, n}] terurut; n = bobot kata yang ketemu (kata yang jarang dipakai barang lain lebih berat) */
+  function cariNama(teks, daftar){
+    var baca = kata(teks), rapat = String(teks || '').toLowerCase().replace(/[^a-z0-9]+/g, ''), pakai = {};
+    if(!baca.length) return [];
+    var isi = daftar.map(function(b){ var k = kata(b.nama).filter(function(x, i, a){ return a.indexOf(x) === i; }); k.forEach(function(x){ pakai[x] = (pakai[x] || 0) + 1; }); return { kunci:b.kunci, k:k }; });
+    return isi.map(function(b){
+      var n = 0, huruf = 0, total = 0;
+      b.k.forEach(function(x){
+        var berat = x.length / Math.sqrt(pakai[x]); total += berat;
+        var maks = x.length >= 8 ? 2 : x.length >= 5 ? 1 : 0;
+        if(baca.some(function(y){ return beda(x, y, maks) <= maks; }) || (x.length >= 5 && rapat.indexOf(x) >= 0)){ n += berat; huruf += x.length; }
+      });
+      /* satu kata pendek saja ("teh") belum cukup, kecuali memang itu seluruh namanya */
+      return { kunci:b.kunci, n: huruf >= 5 || (n && n === total) ? n + n / total : 0 };
+    }).filter(function(x){ return x.n > 0; }).sort(function(a, b){ return b.n - a.n; });
+  }
+  var siap = null, sibuk = false, tk = document.createElement('canvas'), tg = tk.getContext('2d', { willReadFrequently:true });
+  function siapkanTeks(){
+    if(siap) return siap;
+    siap = new Promise(function(ok, gagal){
+      if(window.Tesseract){ ok(); return; }
+      var s = document.createElement('script'); s.src = 'js/ocr/tesseract.min.js'; s.onload = ok; s.onerror = function(){ s.remove(); gagal(new Error('muat')); }; document.head.appendChild(s);
+    }).then(function(){
+      var d = new URL('js/ocr/', location.href).href;
+      return Tesseract.createWorker('ind', 1, { workerPath:d + 'worker.min.js', corePath:d.replace(/\/$/, ''), langPath:d.replace(/\/$/, ''), workerBlobURL:false });
+    }).catch(function(e){ siap = null; throw e; });
+    return siap;
+  }
+  /* Kemasan memakai huruf & warna macam-macam, jadi tiap bacaan memakai cara berbeda secara bergiliran: [ukuran, olahan warna, tata letak] */
+  var CARA = [[420,'terang','11'], [420,'abu','6'], [260,'kuning','11'], [420,'terang','6'], [700,'abu','11'], [260,'kuning','6']];
+  function bacaTeks(src, x, y, l, t, ke){
+    if(sibuk) return Promise.resolve('');
+    sibuk = true; var cara = CARA[(ke || 0) % CARA.length];
+    return siapkanTeks().then(function(w){
+      var k = cara[0] / Math.max(l, t); tk.width = Math.round(l*k); tk.height = Math.round(t*k);
+      tg.fillStyle = '#fff'; tg.fillRect(0, 0, tk.width, tk.height); tg.imageSmoothingQuality = 'high'; tg.drawImage(src, x, y, l, t, 0, 0, tk.width, tk.height);
+      var g = tg.getImageData(0, 0, tk.width, tk.height), p = g.data;
+      for(var i = 0; i < p.length; i += 4){
+        var v = cara[1] === 'terang' ? 255 - p[i+1] : cara[1] === 'kuning' ? 255 - Math.max(0, Math.min(p[i], p[i+1]) - p[i+2]) : p[i]*.3 + p[i+1]*.59 + p[i+2]*.11;
+        p[i] = p[i+1] = p[i+2] = v;
+      }
+      tg.putImageData(g, 0, 0);
+      return w.setParameters({ tessedit_pageseg_mode:cara[2] }).then(function(){ return w.recognize(tk); });
+    }).then(function(r){ sibuk = false; return r.data.text || ''; }, function(e){ sibuk = false; throw e; });
+  }
+  return { CARA:CARA.length, ciriKhas:ciriKhas, kilat:kilat, cocok:cocok, cariNama:cariNama, bacaTeks:bacaTeks, siapkanTeks:siapkanTeks, sedangBaca:function(){ return sibuk; } };
+})();
+</script>
+<script>
 /* Kasir: ikon kamera di kolom cari — scan barcode & cari barang dengan gambar */
 (function(){
   function pasang(){
@@ -19121,9 +19282,9 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
     var video = $('kc-video'), pesan = function(x){ $('kc-pesan').textContent = x; };
     var stream = null, arah = 'environment', timer = null, sesi = 0, detektor = null;
 
-    var PETUNJUK = 'Arahkan barang atau kode QR/barcode ke dalam kotak.', calon = '', tampil = '', gagalBaca = 0, acuan = {};
+    var PETUNJUK = 'Arahkan barcode, gambar, atau tulisan kemasan ke dalam kotak.', calon = '', tampil = '', gagalBaca = 0, acuan = {};
     function petunjuk(){ pesan(PETUNJUK); }
-    function kosongkanHasil(){ cekGambar = Date.now(); calon = ''; tampil = ''; gagalBaca = 0; $('kc-hasil').innerHTML = ''; }
+    function kosongkanHasil(){ cekGambar = Date.now(); calon = ''; tampil = ''; gagalBaca = 0; bacaan = []; giliran = 0; mulaiCari = Date.now(); $('kc-hasil').innerHTML = ''; }
     function matikan(){ sesi++; kosongkanHasil(); clearTimeout(timer); if(stream) stream.getTracks().forEach(function(x){ x.stop(); }); stream = null; video.srcObject = null; }
     function nyalakan(){
       matikan(); var s = sesi;
@@ -19188,13 +19349,13 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
         if(s !== sesi || (kode && pakaiKode(kode))) return;
         if(Date.now() - cekGambar < 450){ lanjut(); return; }
         cekGambar = Date.now();
-        return cocokkan(potongan(video, video.videoWidth, video.videoHeight)).then(function(hasil){
+        return kenali(video, video.videoWidth, video.videoHeight, s).then(function(hasil){
           if(s !== sesi) return;
           var kunci = hasil.length ? hasil[0].barcode : '';
-          if(kunci && kunci === calon){ gagalBaca = 0; if(kunci !== tampil) tunjukkan(hasil); }       // dua kali sama baru ditampilkan
+          if(kunci && (kunci === calon || hasil.yakin)){ gagalBaca = 0; if(kunci !== tampil) tunjukkan(hasil); }       // dua kali sama baru ditampilkan
           else if(!kunci && ++gagalBaca > 2){ tampil = ''; $('kc-hasil').innerHTML = ''; }
           calon = kunci;
-          if(!tampil) pesan(kode ? 'Kode ' + kode + ' belum terdaftar.' : PETUNJUK);
+          if(!tampil) pesan(kode ? 'Kode ' + kode + ' belum terdaftar.' : giliran > 1 ? 'Mencari... dekatkan sampai gambar atau tulisannya jelas.' : PETUNJUK);
           lanjut();
         });
       }).catch(lanjut);
@@ -19254,6 +19415,64 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
         return h.filter(function(x){ return x.n >= h[0].n - .08; }).slice(0, 3).map(function(x){ return x.b; });
       });
     }
+    /* Pengenalan barang tanpa barcode: ciri khas gambar kemasan -> tulisan di kemasan -> kemiripan warna */
+    var khas = {}, bacaan = [], giliran = 0, mulaiCari = 0;
+    function jeda(){ return new Promise(function(ok){ setTimeout(ok, 0); }); }
+    function ambilKhas(b, f){
+      var a = khas[b.barcode]; if(a && a.foto === f) return a.janji;
+      a = khas[b.barcode] = { foto:f, ciri:null };
+      return a.janji = muat(f).then(function(im){ return a.ciri = MataBarang.ciriKhas(im, 0, 0, im.naturalWidth, im.naturalHeight, 440, 380); }).catch(function(){ return a.ciri = { x:[], y:[], d:[], u:[] }; });
+    }
+    /* seluruh = tunggu semua barang (foto galeri); kamera cukup menyicil supaya gambar tidak tersendat */
+    function cariKhas(src, x, y, l, t, seluruh){
+      var fm = fotoMap(), ada = masterBarang.filter(function(b){ return fm[b.barcode]; }), habis = Date.now() + (seluruh ? 60000 : 180), i = 0;
+      function siapkan(){
+        while(i < ada.length){
+          var b = ada[i], a = khas[b.barcode]; i++;
+          if(a && a.foto === fm[b.barcode] && a.ciri) continue;
+          return ambilKhas(b, fm[b.barcode]).then(jeda).then(function(){ return Date.now() < habis ? siapkan() : null; });
+        }
+        return Promise.resolve();
+      }
+      return siapkan().then(function(){
+        var A = MataBarang.ciriKhas(src, x, y, l, t, 480, 450);
+        var h = ada.filter(function(b){ var a = khas[b.barcode]; return a && a.ciri && a.ciri.d.length; }).map(function(b){ return { b:b, n:MataBarang.kilat(A, khas[b.barcode].ciri) }; });
+        h.sort(function(p, q){ return q.n - p.n; });
+        h = h.slice(0, 5).map(function(p){ return { b:p.b, n:MataBarang.cocok(A, khas[p.b.barcode].ciri) }; }).filter(function(p){ return p.n >= 10; });
+        h.sort(function(p, q){ return q.n - p.n; });
+        return h.filter(function(p){ return p.n >= h[0].n * .5; });
+      });
+    }
+    function dariTeks(teks){
+      if(!teks) return [];
+      var h = MataBarang.cariNama(teks, masterBarang.map(function(b){ return { kunci:b.barcode, nama:b.nama }; }));
+      return h.filter(function(p){ return p.n >= h[0].n * .7; }).slice(0, 4).map(function(p){ return masterBarang.find(function(b){ return b.barcode === p.kunci; }); });
+    }
+    function gabung(a, b, maks){ return a.concat(b.filter(function(x){ return a.indexOf(x) < 0; })).slice(0, maks); }
+    function kenali(src, lebar, tinggi, s){
+      var sisi = Math.min(lebar, tinggi), x = (lebar - sisi) / 2, y = (tinggi - sisi) / 2;
+      /* tulisan dibaca di belakang layar, mulai 1 detik setelah barcode tidak ketemu */
+      if(!tampil && Date.now() - mulaiCari > 1000 && !MataBarang.sedangBaca()){
+        MataBarang.bacaTeks(src, x, y, sisi, sisi, giliran++).then(function(t){ if(s === sesi && t) bacaan.push({ t:t, w:Date.now() }); }).catch(function(){ mulaiCari = Date.now() + 15000; /* tidak ada sinyal: coba lagi nanti */ });
+      }
+      bacaan = bacaan.filter(function(b){ return Date.now() - b.w < 4000; });
+      return cariKhas(src, x, y, sisi, sisi).then(function(k){
+        var teks = dariTeks(bacaan.map(function(b){ return b.t; }).join(' '));
+        if(k.length){ var h = gabung(k.map(function(p){ return p.b; }), teks, 4); h.yakin = k[0].n >= 20; return h; }
+        if(teks.length) return teks;
+        return cocokkan(potongan(src, lebar, tinggi));
+      });
+    }
+    /* foto dari galeri: tidak diburu waktu, jadi semua cara dicoba sampai ketemu */
+    function kenaliFoto(im, s){
+      var l = im.naturalWidth, t = im.naturalHeight, teks = '', n = 0;
+      function baca(){
+        if(s !== sesi || n >= MataBarang.CARA) return Promise.resolve([]);
+        return MataBarang.bacaTeks(im, 0, 0, l, t, n++).then(function(x){ teks += ' ' + x; var h = dariTeks(teks); return h.length ? h : baca(); });
+      }
+      pesan('Mencari barang di foto...');
+      return cariKhas(im, 0, 0, l, t, true).then(function(k){ return k.length ? k.map(function(p){ return p.b; }) : baca().catch(function(){ return []; }).then(function(h){ return h.length ? h : cocokkan(potongan(im, l, t)); }); });
+    }
     function buka(fn, judul){
       untuk = fn; kc.querySelector('.kc-atas b').textContent = judul;
       kc.classList.add('buka'); siapkanPembaca(); nyalakan();
@@ -19270,7 +19489,7 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
         matikan(); var s = sesi;      // hentikan kamera supaya hasil foto galeri tidak tertimpa
         return bacaKode(im).then(function(kode){
           if(s !== sesi || (kode && pakaiKode(kode))) return;
-          return cocokkan(potongan(im, im.naturalWidth, im.naturalHeight)).then(function(hasil){
+          return kenaliFoto(im, s).then(function(hasil){
             if(s !== sesi) return;
             if(hasil.length) tunjukkan(hasil); else pesan('Barang tidak ditemukan di foto itu.');
           });
@@ -26575,7 +26794,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-023149', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-024356', versiBaru = '', terakhir = 0, sentuh = Date.now(), diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
