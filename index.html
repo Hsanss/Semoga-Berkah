@@ -13983,7 +13983,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
   let alatKasCounter = 1;
   let pulsaKirim = [];   // { kode, trx, tanggal, jam, oleh, modal, token, kontak, email } satu catatan per pulsa/token yang sudah terkirim
   let saldoPulsa = [];   // { tanggal, jam, tipe:'isi'|'samakan', jumlah, oleh } - ditulis Owner
-  let pulsaSetelan = {};  // { harga:{ pulsa:[[nominal,modal,jual]], token:[...] }, admin:{ tagihan, bpjs, pasca } } - ditulis Owner
+  let pulsaSetelan = {};  // { harga:{ pulsa:[[nominal,modal,jual]], token:[...] }, admin:{ tagihan, bpjs } } - ditulis Owner
   let alatSetelan = {};  // tarif traktor & grandong (Owner)
 
   const SB = (function(){
@@ -27000,21 +27000,19 @@ window.addEventListener('load', function(){
     pulsa:{ ik:'\uD83D\uDCF1', nm:'Pulsa', judul:'Pulsa', no:'Nomor HP', maks:13, contoh:'08\u2026' },
     token:{ ik:'\uD83D\uDCA1', nm:'Token', judul:'Token Listrik', no:'Nomor meter', pola:/^\d{11,12}$/, maks:12, contoh:'11 atau 12 angka' },
     tagihan:{ ik:'\uD83E\uDDFE', nm:'Listrik', nama:'Tagihan Listrik', no:'ID pelanggan', pola:/^\d{11,12}$/, maks:12, contoh:'11 atau 12 angka' },
-    bpjs:{ ik:'\uD83C\uDFE5', nm:'BPJS', nama:'BPJS Kesehatan', no:'Nomor VA / kartu', pola:/^(\d{11}|\d{13}|\d{16})$/, maks:16, contoh:'13 atau 16 angka' },
-    pasca:{ ik:'\u260E\uFE0F', nm:'Pascabayar', nama:'HP Pascabayar', no:'Nomor HP', maks:13, contoh:'08\u2026' }
+    bpjs:{ ik:'\uD83C\uDFE5', nm:'BPJS', nama:'BPJS Kesehatan', no:'Nomor VA / kartu', pola:/^(\d{11}|\d{13}|\d{16})$/, maks:16, contoh:'13 atau 16 angka' }
   };
   /* logo layanan, digambar sendiri supaya sama di semua HP */
   function logo(j){
     var L = { pulsa:['#2a7de1', '<rect x="7" y="2.8" width="10" height="18.4" rx="2.4"/><path d="M10.6 18h2.8"/>'],
       token:['#e0900c', '<path d="M13 2.5L5.5 13.5H11L10 21.5L18.5 10H13z" fill="currentColor"/>'],
       tagihan:['#7a5af0', '<path d="M5.5 3v18l2.2-1.5L9.800 21l2.200-1.500L14.200 21l2.100-1.500L18.500 21V3z"/><path d="M12.600 6.500L9.600 11.200h4.800l-3 4.600"/>'],
-      bpjs:['#0f9d63', '<path d="M12 2.600l7.600 2.900v5.700c0 4.700-3.200 8.300-7.600 10.200-4.400-1.900-7.600-5.500-7.600-10.200V5.500z"/><path d="M12 7.800v7.400M8.300 11.500h7.400"/>'],
-      pasca:['#d6457a', '<rect x="4" y="2.800" width="9.600" height="18.400" rx="2.400"/><path d="M7.600 18h2.400"/><path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/>'] }[j];
+      bpjs:['#0f9d63', '<path d="M12 2.600l7.600 2.900v5.700c0 4.700-3.200 8.300-7.600 10.200-4.400-1.900-7.600-5.500-7.600-10.200V5.500z"/><path d="M12 7.800v7.400M8.300 11.500h7.400"/>'] }[j];
     return '<i style="background:' + L[0] + '"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + L[1] + '</svg></i>';
   }
-  var TAGIHAN = ['tagihan', 'bpjs', 'pasca'];
+  var TAGIHAN = ['tagihan', 'bpjs'];
   function perTagihan(j){ return TAGIHAN.indexOf(j) >= 0; }
-  function pakaiHp(j){ return j === 'pulsa' || j === 'pasca'; }
+  function pakaiHp(j){ return j === 'pulsa'; }
   function biayaAdmin(j){ var a = (pulsaSetelan.admin || {})[j]; return typeof a === 'number' && a >= 0 ? a : null; }
   function siapJual(j){ return perTagihan(j) ? biayaAdmin(j) !== null : harga(j).length > 0; }
   function namaNo(j){ return JNS[j] ? JNS[j].no : 'Nomor'; }
@@ -27089,7 +27087,7 @@ window.addEventListener('load', function(){
       '<div class="pt-awas' + (kurang || sama ? '' : ' satu') + '">' + (kurang ? '\u26A0 Saldo agen tidak cukup. ' + (owner() ? 'Isi saldo dulu di \u2699\uFE0F.' : 'Minta Owner mengisi saldo dulu.') : sama ? '\u26A0 ' + (tg ? 'Tagihan nomor ini' : 'Nomor dan nominal yang sama') + ' sudah ada dan belum diproses. Pastikan bukan dobel.' : tg ? 'Cocokkan nama pelanggan di aplikasi agen' : 'Bacakan ke pembeli, terkirim tidak bisa ditarik lagi') + '</div>',
       '<button type="button" class="pt-tb dua" data-a="jual">Ubah</button><button type="button" class="pt-tb" data-a="masuk"' + (kurang ? ' disabled' : '') + '>Benar, masukkan</button>');
   }
-  function namaTagihan(){ return jenis === 'pasca' ? 'Pascabayar ' + operator(nomor) : JNS[jenis].nama; }
+  function namaTagihan(){ return JNS[jenis].nama; }
   function masuk(){
     var x = terpilih(); if(!x || !sah() || tersedia() < x[1]) return konfirmasi();
     var op = pakaiHp(jenis) ? operator(nomor) : '';
@@ -27311,7 +27309,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-140200', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-141053', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); disentuh = true; }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
