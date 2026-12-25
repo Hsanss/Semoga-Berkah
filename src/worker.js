@@ -274,7 +274,7 @@ async function simpan(env, ctx, u, body) {
   }
   kabari(env, ctx);
   ppobBaru(env, ctx, u, pakai);
-  if (pakai.some(o => FOTO_DRIVE[o.coll])) ctx.waitUntil(pindahFoto(env, ctx, pakai).catch(e => console.error('Foto ke Drive gagal:', e && e.message)));
+  if (pakai.length) ctx.waitUntil(pindahFoto(env, ctx, pakai).catch(e => console.error('Foto ke Drive gagal:', e && e.message)));
   return balas(200, { ok: true, vers });
 }
 
@@ -293,12 +293,12 @@ async function buangFoto(env, id) {
   if (await skrip(env, { jenis: 'buang', id })) await perintah(env, 'DELETE FROM berkas WHERE id = ?', id).run();
 }
 async function pindahFoto(env, ctx, pakai) {
-  let jatah = 12;   // batas panggilan keluar per permintaan
+  let jatah = 12, cek = 15;   // batas panggilan keluar dan baca database per permintaan
   for (const o of pakai) {
-    const jalur = FOTO_DRIVE[o.coll]; if (!jalur) continue;
+    const jalur = FOTO_DRIVE[o.coll]; if (!jalur || jatah <= 0 || cek-- <= 0) continue;
     const r = await satu(env, 'SELECT ver, deleted, milik, data FROM items WHERE coll = ? AND uid = ?', o.coll, o.uid);
     if (!r) continue;
-    let data = r.deleted ? '' : r.data || '';
+    const data = r.deleted ? '' : r.data || '';
     if (data.includes('"data:image/')) {
       const d = JSON.parse(data), baru = [];
       for (const k of jalur) {
@@ -308,30 +308,34 @@ async function pindahFoto(env, ctx, pakai) {
         jatah--;
         const j = await skrip(env, { jenis: 'simpan', mime: m[1], data: m[2], nama: (o.coll === 'absensi' ? 'absen ' : 'bukti ') + o.uid + (k.length > 1 ? ' ' + k[0] : '') + '.' + m[1].split('/')[1] });
         if (!j || !j.id) continue;
-        await perintah(env, 'INSERT OR REPLACE INTO berkas (id, coll, uid) VALUES (?, ?, ?)', j.id, o.coll, o.uid).run();
         induk[nama] = 'drive:' + j.id; baru.push(j.id);
       }
       if (baru.length) {
         const isi = JSON.stringify(d);
+        const catat = id => perintah(env, 'INSERT OR REPLACE INTO berkas (id, coll, uid) VALUES (?, ?, ?)', id, o.coll, o.uid);
         try {   // hanya ditulis kalau catatannya belum berubah selagi foto diunggah
           await env.DB.batch([
             perintah(env, SQL_JAGA, JSON.stringify([[o.coll, o.uid, r.ver]])),
             perintah(env, `UPDATE meta SET v = v + 1 WHERE k = 'seq'`),
-            perintah(env, SQL_TULIS, o.coll, o.uid, 0, 0, r.milik, isi)
+            perintah(env, SQL_TULIS, o.coll, o.uid, 0, 0, r.milik, isi),
+            ...baru.map(catat)
           ]);
-          data = isi; kabari(env, ctx);
+          kabari(env, ctx);
         } catch (e) {
-          for (const id of baru) await buangFoto(env, id);
+          for (const id of baru) { await catat(id).run(); await buangFoto(env, id); }
           continue;
         }
       }
     }
-    // foto yang sudah dihapus di aplikasi ikut dipindah ke Sampah Drive
-    for (const x of await semua(env, 'SELECT id FROM berkas WHERE coll = ? AND uid = ?', o.coll, o.uid)) {
-      if (!data.includes('drive:' + x.id) && jatah > 0) { jatah--; await buangFoto(env, x.id); }
-    }
+  }
+  // Foto yang sudah dihapus di aplikasi ikut dipindah ke Sampah Drive. Yang belum kebagian jatah
+  // (misalnya hapus banyak sekaligus) atau gagal, dilanjutkan pada penyimpanan data berikutnya.
+  if (jatah > 0) {
+    for (const x of await semua(env, SQL_FOTO_SISA, jatah)) await buangFoto(env, x.id);
   }
 }
+const SQL_FOTO_SISA = `SELECT b.id FROM berkas b LEFT JOIN items i ON i.coll = b.coll AND i.uid = b.uid
+  WHERE i.uid IS NULL OR i.deleted = 1 OR instr(i.data, 'drive:' || b.id) = 0 ORDER BY RANDOM() LIMIT ?`;
 /* Foto hanya dikirim kalau akun ini memang boleh melihat catatan yang memuatnya */
 async function berkas(env, u, url) {
   const id = url.searchParams.get('id') || '', tidak = new Tolak(404, 'Foto tidak ditemukan.');
