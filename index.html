@@ -5034,6 +5034,8 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       <div class="field"><label>Email (opsional)</label><input id="supplier-email" type="email" placeholder="mis. sales@supplier.com"></div>
       <div class="field"><label>Alamat</label><input id="supplier-alamat" placeholder="mis. Jl. Pasar Induk No.5"></div>
       <div class="field"><label>Kategori Barang</label><input id="supplier-kategori" placeholder="mis. Makanan & Minuman"></div>
+      <div class="field"><label>No. Rekening / ATM (opsional)</label><input id="supplier-rekening" autocomplete="off" placeholder="mis. BCA 1234567890"></div>
+      <div class="field"><label>Atas Nama Rekening (opsional)</label><input id="supplier-atasnama" autocomplete="off" placeholder="mis. Siti Aminah"></div>
       <div class="btn-row" style="margin-top:14px;">
         <button class="btn" onclick="simpanSupplier(this)">Simpan Supplier</button>
         <button class="btn secondary" onclick="tutupModalSupplier()">Batal</button>
@@ -9303,10 +9305,12 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       setVal('supplier-email', s.email||'');
       setVal('supplier-alamat', s.alamat);
       setVal('supplier-kategori', s.kategori);
+      setVal('supplier-rekening', s.rekening||'');
+      setVal('supplier-atasnama', s.atasNama||'');
     } else {
       document.getElementById('supplier-modal-judul').textContent = 'Tambah Supplier';
       modeEl.value = '';
-      ['supplier-nama','supplier-kontak','supplier-kontak2','supplier-email','supplier-alamat','supplier-kategori'].forEach(i=>{
+      ['supplier-nama','supplier-kontak','supplier-kontak2','supplier-email','supplier-alamat','supplier-kategori','supplier-rekening','supplier-atasnama'].forEach(i=>{
         setVal(i, '');
       });
     }
@@ -9327,15 +9331,16 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     const alamat = getVal('supplier-alamat').trim() || '-';
     const kategori = getVal('supplier-kategori').trim() || '-';
     if(!nama){ alert('Nama supplier wajib diisi.'); return; }
+    const rekening = getVal('supplier-rekening').trim(), atasNama = getVal('supplier-atasnama').trim();
 
     withLoading(()=>{
       if(modeId){
         const s = masterSupplier.find(x=>x.id === modeId);
-        Object.assign(s, { nama, kontak, kontak2, email, alamat, kategori });
+        Object.assign(s, { nama, kontak, kontak2, email, alamat, kategori, rekening, atasNama });
       } else {
         const id = 'SUP-' + String(supplierCounter).padStart(4,'0');
         supplierCounter++;
-        masterSupplier.push({ id, nama, kontak, kontak2, email, alamat, kategori });
+        masterSupplier.push({ id, nama, kontak, kontak2, email, alamat, kategori, rekening, atasNama });
       }
       document.getElementById('supplier-modal').classList.remove('open');
       renderSupplier();
@@ -12795,8 +12800,8 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     withLoading(()=>{
       const wb = XLSX.utils.book_new();
       const ws = _buatWs(
-        ['ID','Nama Supplier','Kontak','Kontak Lain','Email','Alamat','Kategori'],
-        masterSupplier.map(s=>[s.id, s.nama, s.kontak||'', s.kontak2||'', s.email||'', s.alamat||'', s.kategori||''])
+        ['ID','Nama Supplier','Kontak','Kontak Lain','Email','Alamat','Kategori','No. Rekening','Atas Nama'],
+        masterSupplier.map(s=>[s.id, s.nama, s.kontak||'', s.kontak2||'', s.email||'', s.alamat||'', s.kategori||'', s.rekening||'', s.atasNama||''])
       );
       XLSX.utils.book_append_sheet(wb, ws, 'Data Supplier');
       _xlsxExport(wb, 'Supplier');
@@ -22228,7 +22233,7 @@ function kdTambah(kode, exp, qty, masuk){
     var isi = $('sp-isi'); if(!isi) return;
     isi.innerHTML = masterSupplier.map(function(s){
       var ket = [s.kontak, s.alamat, s.kategori].filter(function(x){ return x && x !== '-'; }).join(' \u00b7 ');
-      return '<div class="sp-item" data-id="' + aman(s.id) + '"><span><b>' + aman(s.nama) + '</b><small>' + aman(ket) + '</small></span>' +
+      return '<div class="sp-item" data-id="' + aman(s.id) + '"><span><b>' + aman(s.nama) + '</b><small>' + aman(ket) + '</small>' + (s.rekening || s.atasNama ? '<small>' + aman([s.rekening, s.atasNama ? 'a.n. ' + s.atasNama : ''].filter(Boolean).join(' ')) + '</small>' : '') + '</span>' +
         '<button type="button" class="sp-ik" data-aksi="ubah" aria-label="Edit supplier">\u270E</button><button type="button" class="sp-ik hapus" data-aksi="hapus" aria-label="Hapus supplier">\uD83D\uDDD1</button></div>';
     }).join('') || '<div class="empty-note" style="display:block;">Belum ada supplier.</div>';
   }
@@ -27620,7 +27625,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-160424', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-160709', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); disentuh = true; }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
