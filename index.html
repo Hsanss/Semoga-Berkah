@@ -3278,6 +3278,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       <div class="field"><label>Pelanggan</label><input id="bayar-nama-display" disabled></div>
       <div class="field"><label>Sisa Piutang Saat Ini</label><input id="bayar-sisa-display" disabled></div>
       <div class="field"><label>Jumlah Pembayaran</label><input id="bayar-nominal" placeholder="mis. 100.000" oninput="updateBayarPreview()" class="akuntansi-input" inputmode="numeric"></div>
+      <div class="field"><label>Metode Bayar</label><select id="bayar-metode"><option>Tunai</option><option>Transfer Bank</option><option>QRIS</option><option>E-Wallet</option></select></div>
       <div class="total-highlight piutang-highlight" style="margin-top:4px;">
         <span class="total-label">Sisa Setelah Bayar</span>
         <span class="total-value money" id="bayar-sisa-preview">—</span>
@@ -5298,6 +5299,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       <div class="field"><label>Supplier</label><input id="bu-supplier-display" disabled></div>
       <div class="field"><label>Sisa Utang Saat Ini</label><input id="bu-sisa-display" disabled></div>
       <div class="field"><label>Jumlah Pembayaran</label><input id="bu-nominal" placeholder="mis. 100.000" oninput="updateBayarUtangPreview()" class="akuntansi-input" inputmode="numeric"></div>
+      <div class="field"><label>Metode Bayar</label><select id="bu-metode"><option>Tunai</option><option>Transfer Bank</option><option>QRIS</option><option>E-Wallet</option></select></div>
       <div class="total-highlight piutang-highlight" style="margin-top:4px;">
         <span class="total-label">Sisa Setelah Bayar</span>
         <span class="total-value money" id="bu-sisa-preview">—</span>
@@ -9909,6 +9911,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
         (lunas ? '' : '<tr class="tot"><td>SISA UTANG</td><td class="r">' + fmtRp(p.sisa) + '</td></tr><tr><td>Jatuh tempo</td><td class="r">' + pbEsc(formatTanggalID(jt)) + '</td></tr>') +
       '</table>' +
       (p.daftarId ? '<div class="pbn-dari">Dari daftar belanja ' + pbEsc(p.daftarId) + (p.tidakAda && p.tidakAda.length ? ' · <b>tidak ada:</b> ' + p.tidakAda.map(pbEsc).join(', ') : ' · semua barang ada') + '</div>' : '') +
+      ((p.pembayaran||[]).some(x=>x.bukti) ? '<div class="pbn-noprint pbn-foto"><div class="pbn-foto-head"><b>Bukti Bayar</b>' + p.pembayaran.map(x=>BuktiForm.ikon(x.bukti, 'Bukti ' + fmtRp(x.nominal) + ' · ' + p.id)).join('') + '</div></div>' : '') +
       '<div class="pbn-noprint pbn-foto"><div class="pbn-foto-head"><b>Foto Nota</b>' + ((p.foto||[]).length < PB_FOTO_MAKS ? '<button class="btn-tiny" type="button" data-id="' + pbEsc(p.id) + '" onclick="pbTambahFotoKe(this.dataset.id)">+ Tambah foto</button>' : '') + '</div>' +
         ((p.foto||[]).length ? '<div class="pb-nota-thumbs">' + p.foto.map((f,i)=>'<div class="pb-thumb"><img src="' + f + '" alt="Nota" data-id="' + pbEsc(p.id) + '" data-i="' + i + '" onclick="pbLihatFoto(this.dataset.id,+this.dataset.i)"><button type="button" data-id="' + pbEsc(p.id) + '" data-i="' + i + '" onclick="pbHapusFotoNota(this.dataset.id,+this.dataset.i)" aria-label="Hapus foto">✕</button></div>').join('') + '</div>' : '<div class="pbn-foto-kosong">' + (p.fotoDihapus ? 'Foto sudah dihapus otomatis pada ' + pbEsc(formatTanggalID(p.fotoDihapus)) + '.' : 'Belum ada foto nota.') + '</div>') + '</div>' +
       '<div class="pbn-foot">Dicetak ' + pbEsc(formatTanggalID(_todaySim())) + (p.oleh ? ' · dicatat oleh ' + pbEsc(p.oleh) : '') + '</div>' +
@@ -9990,7 +9993,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     setVal('bu-sisa-display', fmtRp(p.sisa));
     setVal('bu-nominal', '');
     document.getElementById('bu-sisa-preview').textContent = fmtRp(p.sisa);
-    document.getElementById('bayar-utang-modal').classList.add('open');
+    setVal('bu-metode', 'Tunai'); document.getElementById('bayar-utang-modal').classList.add('open');
   }
 
   function updateBayarUtangPreview(){
@@ -10013,13 +10016,14 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     const pCek = riwayatPembelian.find(x=>x.id === id);
     if(!pCek){ alert('Pembelian tidak ditemukan.'); return; }
     if(bayar > pCek.sisa){ alert('Pembayaran (' + fmtRp(bayar) + ') melebihi sisa utang (' + fmtRp(pCek.sisa) + ').'); return; }
+    if(BuktiForm.kurang('bu-metode')) return;
     withLoading(()=>{
       const p = riwayatPembelian.find(x=>x.id === id);
       if(p){
         p.dibayar = p.dibayar + bayar;
         p.sisa = Math.max(p.total - p.dibayar, 0);
         p.status = p.sisa <= 0 ? 'Lunas' : 'Hutang';
-        p.pembayaran = (p.pembayaran || []).concat([{ tanggal: _todaySim(), nominal: bayar, oleh: currentUser.username }]);
+        p.pembayaran = (p.pembayaran || []).concat([{ tanggal: _todaySim(), nominal: bayar, oleh: currentUser.username, metode: getVal('bu-metode'), ...BuktiForm.obj('bu-metode') }]);
         tambahLog('Bayar Utang', 'Bayar utang ' + p.id + ' ' + fmtRp(bayar) + ' (sisa ' + fmtRp(p.sisa) + ')', p.supplierNama);
       }
       document.getElementById('bayar-utang-modal').classList.remove('open');
@@ -10219,7 +10223,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
           '<div><span class="' + (timNama.length ? '' : 'kosong') + '">' + (timNama.length ? escUser(timNama.join(', ')) : 'Belum ada tim giling') + '</span><span class="rw-per">' + kanan + '</span></div></td>';
       }
       const statusClass = t.status === 'Lunas' ? 'status-lunas' : (t.status === 'Kurang Bayar' ? 'status-partial' : 'status-belum');
-      const printBtn = '<button class="btn-tiny" onclick="bukaStrukDariRiwayat(\'' + t.id + '\')" title="Cetak struk">🖨</button>';
+      const printBtn = BuktiForm.ikonTagihan(t) + '<button class="btn-tiny" onclick="bukaStrukDariRiwayat(\'' + t.id + '\')" title="Cetak struk">🖨</button>';
       const bayarBtn = (t.sisa > 0) ? '<button class="btn-tiny rw-bayar" onclick="openBayarModal(\'' + t.id + '\')">Bayar</button>' : '';
       const aksiHtml = bisaEdit
         ? '<div style="display:flex;gap:6px;align-items:center;">' +
@@ -11383,6 +11387,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       return;
     }
 
+    if(BuktiForm.kurang('giling-metode')) return;
     bukaConfirmModal(
       'Simpan transaksi giling ' + nama + ' sebanyak ' + kg + ' kg senilai ' + fmtRp(totalCek) + '?' + (sekamCek ? ' Dipotong sekam halus ' + _kgTeks(sekamKg) + ' kg (' + fmtRp(sekamCek.nilai) + '), ' + (sekamCek.keluar > 0 ? 'bayarkan ' + fmtRp(sekamCek.keluar) + ' ke pelanggan.' : 'pelanggan bayar ' + fmtRp(harusBayar) + '.') : '') + (_timState.giling.sel.size ? ' Tim: ' + Array.from(_timState.giling.sel).join(', ') + '.' : ' Tim giling belum dipilih.'),
       () => simpanGilingLanjut(btn),
@@ -11416,7 +11421,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
 
       // Simpan ke data utama
       semuaTransaksiGiling.push({
-        id: noTransaksi, tanggal: tanggal, nama: nama,
+        id: noTransaksi, tanggal: tanggal, nama: nama, ...BuktiForm.obj('giling-metode'),
         kg: kg, tarif: HARGA_GILING_PER_KG, total: total, metode: metode, status: status,
         dibayar: dibayar, sisa: sisa,
         kasir: currentUser ? (currentUser.nama || currentUser.username) : '—',
@@ -11814,7 +11819,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
         '<td style="font-size:12px;color:var(--muted);">' + (p.dicatatOleh||'—') + '</td>' +
         '<td class="right money" style="font-weight:700;color:var(--red);">' + fmtRp(p.nominal) + '</td>' +
         '<td style="white-space:nowrap;">' +
-          '<button class="btn-tiny" onclick="bukaEditPengeluaran(' + realIdx + ')" style="margin-right:4px;">✏ Edit</button>' +
+          BuktiForm.ikon(p.bukti, 'Bukti ' + (p.keterangan||p.item||'')) + '<button class="btn-tiny" onclick="bukaEditPengeluaran(' + realIdx + ')" style="margin-right:4px;">✏ Edit</button>' +
           '<button class="btn-tiny btn-tiny-danger" onclick="hapusPengeluaran(' + realIdx + ')">🗑</button>' +
         '</td>';
     });
@@ -13779,6 +13784,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     setVal('bayar-sisa-display', fmtRp(t.sisa));
     setVal('bayar-nominal', '');
     document.getElementById('bayar-sisa-preview').textContent = fmtRp(t.sisa);
+    setVal('bayar-metode', 'Tunai');
     document.getElementById('bayar-modal').classList.add('open');
   }
 
@@ -13807,6 +13813,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     const tPiutang = _semuaTagihan().find(x=>x.id === id);
     if(!tPiutang){ alert('Transaksi tidak ditemukan.'); return; }
     if(bayarInput > tPiutang.sisa){ alert('Pembayaran (' + fmtRp(bayarInput) + ') melebihi sisa piutang (' + fmtRp(tPiutang.sisa) + ').'); return; }
+    if(BuktiForm.kurang('bayar-metode')) return;
     withLoading(()=>{
       const t = _semuaTagihan().find(x=>x.id === id);
       if(!t) return;
@@ -13817,7 +13824,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       t.status = t.sisa <= 0 ? 'Lunas' : 'Kurang Bayar';
 
       const catatan = {
-        tanggal: _todaySim(), id: t.id, nama: t.nama,
+        tanggal: _todaySim(), id: t.id, nama: t.nama, metode: getVal('bayar-metode'), ...BuktiForm.obj('bayar-metode'),
         bayar: bayarAktual, dibayarAkumulasi: t.dibayar,
         sisaSetelah: t.sisa, total: t.total, lunas: t.sisa <= 0,
         oleh: currentUser ? currentUser.username : ''
@@ -17085,9 +17092,10 @@ body:not(.giling-aktif) #antrian-toggle-btn{display:none!important}
     if(!(total>0)){ alert('Total harus lebih dari 0. Isi jumlah × harga satuan, atau isi total langsung.'); return; }
     if(status==='sebagian' && !(dibayar>0 && dibayar<total)){ alert('Untuk bayar sebagian, jumlah dibayar harus lebih dari 0 dan kurang dari total ('+fmtRp(total)+').'); return; }
     if(status!=='lunas' && jatuh && jatuh<tgl){ alert('Jatuh tempo tidak boleh sebelum tanggal.'); return; }
+    if(BuktiForm.kurang('bp-metode')) return;
     withLoading(function(){
       if(lahan && panenLahan.indexOf(lahan)<0) panenLahan.push(lahan);
-      var data={tanggal:tgl,kategori:'Panen',jenis:jenis,lahan:lahan,item:item,qty:qty>0?qty:0,satuan:qty>0?satuan:'',hargaSatuan:harga>0?harga:0,nominal:total,
+      var data={tanggal:tgl,...BuktiForm.obj('bp-metode'),kategori:'Panen',jenis:jenis,lahan:lahan,item:item,qty:qty>0?qty:0,satuan:qty>0?satuan:'',hargaSatuan:harga>0?harga:0,nominal:total,
         toko:toko,metode:status==='belum'?'':metode,lunas:status==='lunas',dibayar:status==='lunas'?total:(status==='sebagian'?dibayar:0),jatuhTempo:status==='lunas'?'':jatuh,panenId:musimId?'':pid,musimId:musimId,catatan:cat,
         keterangan:'Usaha tani — '+jenis+': '+item+(lahan?' ('+lahan+')':'')};
       if(id){
@@ -17398,9 +17406,10 @@ body:not(.giling-aktif) #antrian-toggle-btn{display:none!important}
     if(!(v.harga>0)){ alert('Harga per kg wajib diisi.'); return; }
     if(s==='sebagian' && !(d>0 && d<v.total)){ alert('Untuk bayar sebagian, jumlah dibayar harus lebih dari 0 dan kurang dari total ('+fmtRp(v.total)+').'); return; }
     if(s!=='lunas' && jatuh && jatuh<tgl){ alert('Jatuh tempo tidak boleh sebelum tanggal jual.'); return; }
+    if(BuktiForm.kurang('pj-metode')) return;
     withLoading(function(){
       p=panenLog.find(function(x){return x.id===id;}); if(!p||(p.status!=='basah'&&p.status!=='kering')) return;
-      p.jual={tanggal:tgl,pembeli:pembeli,dariStatus:p.status,kg:v.kg,potongan:v.pot||0,kgBersih:v.bersih,harga:v.harga,total:v.total,
+      p.jual={tanggal:tgl,...BuktiForm.obj('pj-metode'),pembeli:pembeli,dariStatus:p.status,kg:v.kg,potongan:v.pot||0,kgBersih:v.bersih,harga:v.harga,total:v.total,
         lunas:s==='lunas',dibayar:s==='lunas'?v.total:(s==='sebagian'?d:0),metode:s==='belum'?'':getVal('pj-metode'),jatuhTempo:s==='lunas'?'':jatuh};
       p.status='terjual'; p.pendapatan=v.total;
       tambahLog('Panen','Jual gabah '+id+' ke '+pembeli,fmtKg(v.bersih)+' × '+fmtRp(v.harga)+' = '+fmtRp(v.total)+(s==='lunas'?'':' · piutang '+fmtRp(sisaJual(p.jual))));
@@ -19117,12 +19126,13 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
     if(status === 'Kurang Bayar' && !(dibayarInput > 0)){ alert('Jumlah dibayar wajib diisi untuk status Kurang Bayar.'); return; }
     var tunai = status === 'Lunas' && metode === 'Tunai' && terima > 0;
     if(tunai && terima < total){ alert('Uang diterima kurang dari total tagihan. Gunakan status Kurang Bayar / Piutang jika pembayaran belum penuh.'); return; }
+    if(BuktiForm.kurang('giling-metode')) return;
     bukaConfirmModal('Simpan penjualan ' + b.nama.toLowerCase() + ' ' + _kgTeks(kg) + ' kg untuk ' + nama + ' senilai ' + fmtRp(total) + '? Status: ' + status + '.', function(){
       withLoading(function(){
         if(kg > maksimal(b)){ alert('Stok ' + b.nama.toLowerCase() + ' berubah, sekarang hanya ' + _kgTeks(b.stok()) + ' kg.'); return; }
         var u = hitungDibayarSisa(status, total, dibayarInput, 0), akhir = u.sisa <= 0 ? 'Lunas' : status;
         var l = {
-          id:nomor(b.kode), tanggal:tanggal, tipe:'Jual', nama:nama, kg:kg, harga:harga, total:total, metode:metode, status:akhir,
+          id:nomor(b.kode), tanggal:tanggal, tipe:'Jual', ...BuktiForm.obj('giling-metode'), nama:nama, kg:kg, harga:harga, total:total, metode:metode, status:akhir,
           dibayar:u.dibayar, sisa:u.sisa, terima:tunai ? terima : 0, jatuhTempoHari:akhir === 'Lunas' ? null : tempo,
           kasir:currentUser ? (currentUser.nama || currentUser.username) : '—', kasirUser:currentUser ? currentUser.username : ''
         };
@@ -19229,7 +19239,7 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
       var utang = l.sisa > 0;
       html += '<div class="rl-row' + (utang ? ' utang' : '') + '"><span class="n">' + escUser(pihak(l)) + '</span><span class="k">' + (jenis === 'beras' && !utang ? l.tipe + ' ' : '') + _kgTeks(l.kg) + ' kg</span><span class="rp">' + fmtRp(l.total) + '</span><span class="rl-aksi">' +
         (utang ? '<button type="button" class="byr" data-a="bayar" data-i="' + i + '" title="' + l.status + ', sisa ' + fmtRp(l.sisa) + '">Bayar</button>' : '') +
-        '<button type="button" data-a="cetak" data-i="' + i + '" title="Cetak" aria-label="Cetak">🖨</button>' +
+        BuktiForm.ikonTagihan(l) + '<button type="button" data-a="cetak" data-i="' + i + '" title="Cetak" aria-label="Cetak">🖨</button>' +
         (owner() ? '<button type="button" data-a="edit" data-i="' + i + '" title="Edit" aria-label="Edit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg></button>' : '') +
         (owner() ? '<button type="button" class="x" data-a="hapus" data-i="' + i + '" title="Hapus" aria-label="Hapus"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg></button>' : '') +
         '</span></div>';
@@ -20133,6 +20143,7 @@ function tutupStrukPOS(){
     $('bk-gambar').src = src; $('bk-judul').textContent = judul; $('bk-ulang').style.display = bisaUlang ? '' : 'none'; $('bk').classList.add('buka');
   }
   function tutup(){ $('bk').classList.remove('buka'); }
+  window.bukaBukti = buka;
   window.mintaBuktiPOS = function(metode, nonTunai){
     if(!hp() || metode === 'Tunai' || metode === 'Kasbon' || (metode === 'Split' && !(nonTunai > 0))) return false;
     if(foto && untuk === metode) return false;
@@ -21427,10 +21438,12 @@ function tutupStrukPOS(){
       if(r.kurang){ showToast('⚠ ' + r.kurang + '. Tekan Atur skema.'); return; }
       var potong = potongKasbon || 0, terima = h.bersih - potong, metode = getVal('gj-metode'), catat = $('gj-catat').checked;
       if(!(h.bersih > 0)){ showToast('⚠ Tidak ada yang perlu dibayar.'); return; }
+      if(BuktiForm.kurang('gj-metode')) return;
       bukaConfirmModal('Bayar gaji ' + r.nama + ' ' + rp(terima) + (potong ? ' (sudah dipotong kasbon ' + rp(potong) + ')' : '') + ' (' + metode + ') untuk ' + tgl(p.d) + ' – ' + tgl(p.s) + '?', function(){
         if(bayarPeriode(r, p).length) return;
         var keluar = r.skema === 'bagihasil' ? Math.max(0, h.bonus - h.potongan) : h.bersih;
         var pg = catat && keluar > 0 ? catatPengeluaran('Gaji ' + r.nama + ' (' + tgl(p.d) + ' – ' + tgl(p.s) + ')', keluar) : '';
+        var bk = BuktiForm.obj('gj-metode'), pgBaris = pg && semuaPengeluaran.find(function(x){ return x.id === pg; }); if(pgBaris) Object.assign(pgBaris, bk);
         var rinciKasbon = kasbonTerbuka(r.kunci);
         var catatanBayar = {id:uid('BY'), k:r.kunci, nama:r.nama, d:p.d, s:p.s, tgl:_todaySim(), pokok:h.pokok, bonus:h.bonus, potongan:h.potongan, kasbon:potong, total:terima, metode:metode, pg:pg, rinciKasbon:rinciKasbon, sisaKasbon:saldoKasbon(r.kunci) - potong};
         tulis('bayar', daftar('bayar').concat([catatanBayar]));
@@ -24196,6 +24209,7 @@ body:has(#sw-nota-tanam) #sync-status{display:none!important;}
       brs('Tanggal', formatTanggalID(p.tanggal)); brs('Gabah basah', S.kg(p.kg)); if(p.oleh) brs('Dicatat oleh', esc(p.oleh)); if(p.gkgKg) brs('Gabah kering', S.kg(p.gkgKg)); if(p.berasKg) brs('Beras', S.kg(p.berasKg)); if(p.sekamKg) brs('Sekam', S.kg(p.sekamKg));
       if(j){ brs('Pembeli', esc(j.pembeli)); brs('Terjual', S.kg(j.kgBersih) + ' \u00d7 ' + fmtRp(j.harga)); if(S.sisaJual(j)) brs('Belum dibayar', fmtRp(S.sisaJual(j))); }
       if(p.pendapatan > 0) brs(st === 'selesai' ? 'Perkiraan nilai' : 'Total jual', fmtRp(p.pendapatan)); if(p.catatan) brs('Catatan', esc(p.catatan));
+      if(j && j.bukti) a.push(['Lihat bukti bayar', function(){ window.bukaBukti(j.bukti, 'Bukti jual gabah ' + id, false); }]);
       if(st === 'basah' || st === 'kering') a.push(['Jual gabah', function(){ bukaJualGabah(id); }, 'utama']);
       if(st === 'terjual' && S.sisaJual(j)) a.push(['Pembeli sudah bayar', function(){ terimaBayarGabah(id); }, 'utama']);
       if(st === 'basah') a.push(['Sudah dijemur', function(){ bukaProsesPanen(id, 'jemur'); }]);
@@ -27461,6 +27475,109 @@ window.addEventListener('load', function(){
   });
 })();
 </script>
+<style>
+  .bf-foto{display:none;width:100%;align-items:center;justify-content:center;gap:8px;margin:0 0 12px;padding:10px;border-radius:10px;border:1.5px dashed var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:13px;cursor:pointer}
+  .bf-foto.tampil{display:flex}
+  .bf-foto.ada{border-style:solid}
+  .bf-foto img{width:34px;height:34px;border-radius:7px;object-fit:cover}
+  .bf-lihat{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto}
+</style>
+<input type="file" id="bf-file" accept="image/*" capture="environment" hidden>
+<script>/* Foto bukti bayar non-tunai untuk giling, jual hasil, pelunasan, biaya panen, dan gaji (sama seperti kasir) */
+(function(){
+  var $ = function(i){ return document.getElementById(i); };
+  var nilai = function(i){ var e = $(i); return e ? e.value : ''; };
+  var hp = function(){ return window.innerWidth <= 768; };
+  var KAMERA = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4Z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  /* perlu: apakah form ini sedang mencatat uang yang benar-benar dibayar */
+  var FORM = {
+    'giling-metode': { perlu:function(){ return nilai('giling-status') !== 'Piutang'; } },
+    'pj-metode':     { perlu:function(){ return nilai('pj-status') !== 'belum'; } },
+    'bp-metode':     { perlu:function(){ return nilai('bp-status') !== 'belum' && !nilai('bp-edit-id'); } },
+    'gj-metode':     { perlu:function(){ var c = $('gj-catat'); return !!(c && c.checked); }, setelah:'.gj-aksi' },
+    'bayar-metode':  { kunci:'bayar-id' },
+    'bu-metode':     { kunci:'bu-id' }
+  };
+  var foto = {}, untuk = '';
+  function konteks(id){ return nilai(id) + '|' + (FORM[id].kunci ? nilai(FORM[id].kunci) : ''); }
+  function milik(id){
+    var f = foto[id];
+    if(f && (f.k !== konteks(id) || Date.now() - f.t > 15 * 60000)){ delete foto[id]; f = null; }
+    return f ? f.d : '';
+  }
+  function perlu(id){
+    var s = $(id);
+    return !!s && hp() && !!s.value && s.value !== 'Tunai' && (!FORM[id].perlu || FORM[id].perlu());
+  }
+  function gambar(id){
+    var s = $(id), b = $('bf-' + id); if(!s) return;
+    if(!b){
+      var acuan = (FORM[id].setelah && s.closest(FORM[id].setelah)) || s.closest('.field') || s;
+      b = document.createElement('button'); b.type = 'button'; b.id = 'bf-' + id; b.className = 'bf-foto';
+      b.addEventListener('click', function(){ ambilKamera(id); });
+      acuan.parentNode.insertBefore(b, acuan.nextSibling);
+    }
+    var d = milik(id), tampil = perlu(id) && s.offsetParent !== null;
+    b.classList.toggle('tampil', tampil); b.classList.toggle('ada', !!d);
+    var isi = d ? '<img src="' + d + '" alt=""> Bukti siap · ketuk untuk ulang' : KAMERA + ' Foto bukti bayar';
+    if(b.dataset.isi !== (d ? d.length + d.slice(-24) : '-')){ b.dataset.isi = d ? d.length + d.slice(-24) : '-'; b.innerHTML = isi; }
+  }
+  var antre = 0;
+  function segarkan(){ if(antre) return; antre = setTimeout(function(){ antre = 0; Object.keys(FORM).forEach(gambar); }, 120); }
+  function ambilKamera(id){ untuk = id; var f = $('bf-file'); f.value = ''; f.click(); }
+  $('bf-file').addEventListener('change', async function(){
+    var f = this.files && this.files[0], id = untuk; if(!f || !id) return;
+    var k = konteks(id);
+    try{
+      var img = new Image(); img.src = await pbKompres(f); await img.decode();
+      var s = Math.min(1, 800 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      if(konteks(id) !== k) return;
+      foto[id] = { d:c.toDataURL('image/jpeg', 0.6), k:k, t:Date.now() };
+      segarkan(); showToast('✓ Foto bukti tersimpan, tekan simpan lagi');
+    }catch(e){ showToast('⚠ Foto tidak bisa dibaca. Coba lagi.'); }
+  });
+
+  /* tombol "lihat bukti" di riwayat */
+  var daftar = [];
+  function ikon(src, judul){
+    if(!src) return '';
+    var n = daftar.findIndex(function(x){ return x.src === src; });
+    if(n < 0) n = daftar.push({ src:src, judul:judul || 'Bukti bayar' }) - 1; else daftar[n].judul = judul || daftar[n].judul;
+    return '<button type="button" class="btn-tiny bf-lihat" data-bfk="' + n + '" title="Lihat bukti bayar" aria-label="Lihat bukti bayar">' + KAMERA + '</button>';
+  }
+  document.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('[data-bfk]'); if(!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var x = daftar[+b.dataset.bfk]; if(x) window.bukaBukti(x.src, x.judul, false);
+  }, true);
+
+  window.BuktiForm = {
+    kurang:function(id){
+      if(!perlu(id) || milik(id)) return false;
+      gambar(id); showToast('Ambil foto bukti pembayaran dulu, lalu simpan lagi.'); ambilKamera(id); return true;
+    },
+    obj:function(id){ var d = milik(id); delete foto[id]; segarkan(); return d && nilai(id) !== 'Tunai' ? { bukti:d } : {}; },
+    ikon:ikon,
+    /* bukti transaksi itu sendiri ditambah bukti tiap cicilannya */
+    ikonTagihan:function(t){
+      var h = ikon(t.bukti, 'Bukti ' + (t.metode || '') + ' · ' + t.id);
+      (typeof riwayatPembayaran !== 'undefined' ? riwayatPembayaran : []).forEach(function(p){
+        if(p.id === t.id && p.bukti) h += ikon(p.bukti, 'Bukti cicilan ' + fmtRp(p.bayar) + ' · ' + t.id);
+      });
+      return h;
+    }
+  };
+  document.addEventListener('change', function(e){
+    segarkan();
+    var t = e.target;
+    if(t.value === 'QRIS' && window.lihatQRIS && (t.id === 'pj-metode' || t.id === 'bayar-metode')) lihatQRIS('');
+  });
+  document.addEventListener('click', segarkan);
+  new MutationObserver(segarkan).observe(document.body, { childList:true, subtree:true, attributes:true, attributeFilter:['class', 'style'] });
+})();
+</script>
+
 <script>/* setelah login: Owner ke dashboard, lainnya ke Absen */
 (function(){ var asli = SB.login; SB.login = async function(u, p){ await asli(u, p); navigateTo(currentUser.role === 'Owner' ? 'dashboard' : 'absen'); renderShiftPanel(); }; })();
 </script>
@@ -27503,7 +27620,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-154409', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-160424', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); disentuh = true; }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
