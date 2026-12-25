@@ -33,3 +33,21 @@ self.addEventListener('fetch', e => {
     }
   })());
 });
+/* Notifikasi PPOB untuk Owner: muncul walau aplikasi ditutup, ditekan langsung ke transaksinya */
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data.json(); } catch (x) { /* kosong */ }
+  e.waitUntil(self.registration.showNotification(d.judul || 'Transaksi PPOB baru', { body: d.isi || '', icon: RUMAH + 'ikon-192.png', tag: d.kode || 'ppob', renotify: true, requireInteraction: !!d.kode, vibrate: [200, 100, 200], data: { kode: d.kode || '' } }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const kode = (e.notification.data || {}).kode || '';
+  e.waitUntil((async () => {
+    const buka = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter(c => c.url.startsWith(RUMAH));
+    const utama = buka.find(c => c.frameType !== 'nested') || buka[0];
+    if (utama) {
+      buka.forEach(c => c.postMessage({ ppob: kode }));
+      try { await utama.focus(); return; } catch (x) { /* jendela sudah mati: buka baru */ }
+    }
+    await self.clients.openWindow(RUMAH + (kode ? '#ppob=' + encodeURIComponent(kode) : ''));
+  })());
+});
