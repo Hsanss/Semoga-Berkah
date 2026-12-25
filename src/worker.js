@@ -498,7 +498,7 @@ function ppobBaru(env, ctx, u, pakai) {
       if (!i || !i.digital || !i.barcode) continue;
       const tagihan = i.digital.jenis !== 'pulsa' && i.digital.jenis !== 'token';
       pesan.push({ judul: String(i.nama || 'PPOB').slice(0, 60) + (tagihan ? ' Rp ' + String(Math.round(Number(i.digital.nom) || 0)).replace(/\B(?=(\d{3})+$)/g, '.') : ''),
-        isi: String(i.digital.no || '').replace(/\D/g, '').slice(0, 20).replace(/(\d{4})(?=\d)/g, '$1 ') + '\nDari ' + u.nama + ', tekan untuk proses', kode: String(i.barcode).slice(0, 60) });
+        isi: String(i.digital.no || '').replace(/\D/g, '').slice(0, 20).replace(/(\d{4})(?=\d)/g, '$1 ') + ' \u00b7 ' + u.nama, kode: String(i.barcode).slice(0, 60) });
     }
   }
   if (!pesan.length) return;
@@ -519,7 +519,7 @@ async function daftarPush(env, u, req) {
   ]);
   if (b.tes) {
     await batasi(env, 'push-tes:' + u.username, 20, JAM);
-    if (!(await kirimPush(env, hp, { judul: 'Notifikasi PPOB aktif', isi: 'Transaksi PPOB dari kasir dan admin akan muncul di sini.', kode: '' }))) throw new Tolak(502, 'Notifikasi belum terkirim. Coba lagi.');
+    if (!(await kirimPush(env, hp, { judul: 'Notifikasi PPOB aktif', isi: 'Penjualan PPOB baru muncul di sini.', kode: '' }))) throw new Tolak(502, 'Notifikasi belum terkirim. Coba lagi.');
   }
   return balas(200, { ok: true });
 }
