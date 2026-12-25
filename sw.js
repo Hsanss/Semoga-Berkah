@@ -36,7 +36,7 @@ self.addEventListener('fetch', e => {
 /* Notifikasi PPOB untuk Owner: muncul walau aplikasi ditutup, ditekan langsung ke transaksinya */
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch (x) { /* kosong */ }
-  e.waitUntil(self.registration.showNotification(d.judul || 'Transaksi PPOB baru', { body: d.isi || '', icon: RUMAH + 'ikon-192.png', tag: d.kode || 'ppob', renotify: true, requireInteraction: !!d.kode, vibrate: [200, 100, 200], data: { kode: d.kode || '' } }));
+  e.waitUntil(self.registration.showNotification(d.judul || 'Transaksi PPOB baru', { body: d.isi || '', icon: RUMAH + 'ikon-penuh-512.png', badge: RUMAH + 'lencana.png', tag: d.kode || 'ppob', renotify: true, requireInteraction: !!d.kode, vibrate: [200, 100, 200], data: { kode: d.kode || '' } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
