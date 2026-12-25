@@ -65,7 +65,9 @@ const TABEL = [
   `INSERT OR IGNORE INTO meta (k, v) VALUES ('seq', 0)`,
   `CREATE TABLE IF NOT EXISTS jaga (x INTEGER NOT NULL CHECK (x = 1))`,
   `CREATE TABLE IF NOT EXISTS kode (email TEXT PRIMARY KEY, sidik TEXT NOT NULL, habis INTEGER NOT NULL, dikirim INTEGER NOT NULL, coba INTEGER NOT NULL DEFAULT 0)`,
-  `CREATE TABLE IF NOT EXISTS percobaan (kunci TEXT PRIMARY KEY, n INTEGER NOT NULL, sampai INTEGER NOT NULL)`
+  `CREATE TABLE IF NOT EXISTS percobaan (kunci TEXT PRIMARY KEY, n INTEGER NOT NULL, sampai INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS push_kunci (id INTEGER PRIMARY KEY CHECK (id = 1), publik TEXT NOT NULL, rahasia TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS push (endpoint TEXT PRIMARY KEY, sesi TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL)`
 ];
 let tabelSiap = null;
 function siapkanTabel(env) {
@@ -235,6 +237,7 @@ async function simpan(env, ctx, u, body) {
       const f = MILIK_SENDIRI[o.coll] || (o.coll === 'berkasAkun' ? 'username' : '');
       if (f) milik = String(o.data[f] || '');
       if (!owner && MILIK_SENDIRI[o.coll] && milik !== u.username) throw new Tolak(403, 'Hanya boleh mengubah catatan milik sendiri.');
+      if (!owner && o.coll === 'pulsaKirim' && !base) throw new Tolak(403, 'PPOB diproses oleh Owner.');
       if (!owner && o.coll === 'wajahAkun' && o.data.status !== 'menunggu') throw new Tolak(403, 'Wajah harus disetujui Owner.');
     }
     pakai.push({ coll: o.coll, uid: o.uid, base, del: o.del ? 1 : 0, milik, data, kunci });
@@ -269,6 +272,7 @@ async function simpan(env, ctx, u, body) {
     throw e;
   }
   kabari(env, ctx);
+  if (!owner) ppobBaru(env, ctx, u, pakai);
   return balas(200, { ok: true, vers });
 }
 
@@ -441,6 +445,85 @@ export class Kabar {
   webSocketError() {}
 }
 
+/* ---------- notifikasi ke HP Owner (Web Push), masuk walau aplikasinya ditutup ----------
+   Isinya disandi dengan kunci HP penerima (RFC 8291). Kunci server dibuat sendiri sekali dan disimpan di database.
+   HP terikat ke sesi login: begitu Owner keluar dari HP itu, notifikasinya berhenti. */
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64 = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+const gabung = (...a) => { const r = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; a.forEach(x => { r.set(x, i); i += x.length; }); return r; };
+const KURVA = { name: 'ECDH', namedCurve: 'P-256' };
+const PUSH_SAH = /^https:\/\/(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.apple\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*notify\.windows\.com)\/[^\s]+$/;
+async function kunciPush(env) {
+  const baca = () => satu(env, 'SELECT publik, rahasia FROM push_kunci WHERE id = 1');
+  let k = await baca();
+  if (!k) {
+    const p = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    await perintah(env, 'INSERT OR IGNORE INTO push_kunci (id, publik, rahasia) VALUES (1, ?, ?)', b64(await crypto.subtle.exportKey('raw', p.publicKey)), JSON.stringify(await crypto.subtle.exportKey('jwk', p.privateKey))).run();
+    k = await baca();
+  }
+  return k;
+}
+async function turunan(ikm, garam, info, n) {
+  const k = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: garam, info }, k, n * 8));
+}
+export async function sandikanPush(teks, p256dh, auth, tetap) {
+  const hp = unb64(p256dh), sini = (tetap && tetap.kunci) || await crypto.subtle.generateKey(KURVA, true, ['deriveBits']), garam = (tetap && tetap.garam) || crypto.getRandomValues(new Uint8Array(16));
+  const publik = new Uint8Array(await crypto.subtle.exportKey('raw', sini.publicKey));
+  const rahasia = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', hp, KURVA, false, []) }, sini.privateKey, 256));
+  const ikm = await turunan(rahasia, unb64(auth), gabung(enc.encode('WebPush: info\0'), hp, publik), 32);
+  const aes = await crypto.subtle.importKey('raw', await turunan(ikm, garam, enc.encode('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['encrypt']);
+  const isi = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: await turunan(ikm, garam, enc.encode('Content-Encoding: nonce\0'), 12) }, aes, gabung(enc.encode(teks), new Uint8Array([2])));
+  return gabung(garam, new Uint8Array([0, 0, 16, 0, publik.length]), publik, new Uint8Array(isi));
+}
+async function kirimPush(env, hp, pesan) {
+  const k = await kunciPush(env), kini = Math.floor(Date.now() / 1000), kode = o => b64(enc.encode(JSON.stringify(o)));
+  const teks = kode({ typ: 'JWT', alg: 'ES256' }) + '.' + kode({ aud: new URL(hp.endpoint).origin, exp: kini + 12 * 3600, sub: env.HALAMAN });
+  const kunci = await crypto.subtle.importKey('jwk', JSON.parse(k.rahasia), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const tanda = b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kunci, enc.encode(teks)));
+  const r = await fetch(hp.endpoint, { method: 'POST', body: await sandikanPush(JSON.stringify(pesan), hp.p256dh, hp.auth),
+    headers: { Authorization: 'vapid t=' + teks + '.' + tanda + ', k=' + k.publik, 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high' } });
+  if (r.status === 404 || r.status === 410) await perintah(env, 'DELETE FROM push WHERE endpoint = ?', hp.endpoint).run();   // izin dicabut atau aplikasi dihapus
+  else if (!r.ok) console.error('Notifikasi ditolak:', r.status, (await r.text().catch(() => '')).slice(0, 200));
+  return r.ok;
+}
+const HP_OWNER = `SELECT p.endpoint, p.p256dh, p.auth FROM push p JOIN sesi s ON s.token = p.sesi JOIN users u ON u.username = s.username WHERE u.role = 'Owner' AND u.status = 'Aktif' AND s.habis > ?`;
+/* tiap transaksi PPOB baru dari kasir atau admin */
+function ppobBaru(env, ctx, u, pakai) {
+  const pesan = [];
+  for (const o of pakai) {
+    if (o.coll !== 'semuaTransaksiPOS' || o.base || o.del) continue;
+    let t; try { t = JSON.parse(o.data); } catch (e) { continue; }
+    for (const i of Array.isArray(t.items) ? t.items : []) {
+      if (!i || !i.digital || !i.barcode) continue;
+      const tagihan = i.digital.jenis !== 'pulsa' && i.digital.jenis !== 'token';
+      pesan.push({ judul: String(i.nama || 'PPOB').slice(0, 60) + (tagihan ? ' Rp ' + String(Math.round(Number(i.digital.nom) || 0)).replace(/\B(?=(\d{3})+$)/g, '.') : ''),
+        isi: String(i.digital.no || '').replace(/\D/g, '').slice(0, 20).replace(/(\d{4})(?=\d)/g, '$1 ') + '\nDari ' + u.nama + ', tekan untuk proses', kode: String(i.barcode).slice(0, 60) });
+    }
+  }
+  if (!pesan.length) return;
+  ctx.waitUntil((async () => {
+    const hp = await semua(env, HP_OWNER, Date.now());
+    await Promise.all(hp.flatMap(h => pesan.slice(0, 10).map(p => kirimPush(env, h, p).catch(e => console.error('Notifikasi gagal:', e && e.message)))));
+  })().catch(e => console.error('Notifikasi gagal:', e && e.message)));
+}
+async function daftarPush(env, u, req) {
+  if (u.role !== 'Owner') throw new Tolak(403, 'Notifikasi PPOB hanya untuk Owner.');
+  if (req.method === 'GET') return balas(200, { ok: true, kunci: (await kunciPush(env)).publik });
+  if (req.method !== 'POST') throw new Tolak(405, 'Tidak didukung.');
+  const b = await bacaBody(req), k = b.keys || {}, hp = { endpoint: String(b.endpoint || ''), p256dh: String(k.p256dh || ''), auth: String(k.auth || '') };
+  if (hp.endpoint.length > 1000 || !PUSH_SAH.test(hp.endpoint) || !/^[\w-]{86,88}=*$/.test(hp.p256dh) || !/^[\w-]{22}=*$/.test(hp.auth)) throw new Tolak(400, 'HP ini tidak mendukung notifikasi.');
+  await env.DB.batch([
+    perintah(env, 'DELETE FROM push WHERE sesi = ? OR sesi NOT IN (SELECT token FROM sesi)', u.sesi),
+    perintah(env, 'INSERT INTO push (endpoint, sesi, p256dh, auth) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (endpoint) DO UPDATE SET sesi = excluded.sesi, p256dh = excluded.p256dh, auth = excluded.auth', hp.endpoint, u.sesi, hp.p256dh, hp.auth)
+  ]);
+  if (b.tes) {
+    await batasi(env, 'push-tes:' + u.username, 20, JAM);
+    if (!(await kirimPush(env, hp, { judul: 'Notifikasi PPOB aktif', isi: 'Transaksi PPOB dari kasir dan admin akan muncul di sini.', kode: '' }))) throw new Tolak(502, 'Notifikasi belum terkirim. Coba lagi.');
+  }
+  return balas(200, { ok: true });
+}
+
 /* ---------- pintu masuk ---------- */
 function asalHalaman(env) { try { return new URL(env.HALAMAN).origin; } catch (e) { return ''; } }
 async function layani(req, env, ctx) {
@@ -479,6 +562,7 @@ async function layani(req, env, ctx) {
     return env.KABAR.get(env.KABAR.idFromName('semua')).fetch(req);
   }
   if (p === '/api/nota' && m === 'POST') return kirimNota(env, u, req);
+  if (p === '/api/push') return daftarPush(env, u, req);
   const a = /^\/api\/users(?:\/([^/]+))?$/.exec(p);
   if (a) {
     let target = '';
