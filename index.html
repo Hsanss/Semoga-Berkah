@@ -8454,7 +8454,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     }
 
     const kasbonKe = metode === 'Kasbon' ? (window.kasbonDipilihPOS && kasbonDipilihPOS()) : null;
-    if(metode === 'Kasbon' && items.some(it=>it.digital)){ showToast('Pulsa & token tidak bisa kasbon. Pilih metode lain.'); return; }
+    if(metode === 'Kasbon' && items.some(it=>it.digital)){ showToast('PPOB tidak bisa kasbon. Pilih metode lain.'); return; }
     if(metode === 'Kasbon' && !bolehAkses('pos_kasbon')){ showToast('Anda tidak punya akses menjual secara kasbon.'); return; }
     if(metode === 'Kasbon' && !kasbonKe){ showToast('⚠ Pilih nama karyawan yang kasbon.'); return; }
     if(window.mintaBuktiPOS && mintaBuktiPOS(metode, splitNonTunai)) return;   // non-tunai: foto bukti dulu
@@ -10284,7 +10284,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     { key:'gr_sawah', label:'Tambah sawah panen & timbang' }, { key:'gr_biaya', label:'Catat biaya' }, { key:'gr_kasbon', label:'Kasbon operator' },
     { key:'gr_terima', label:'Terima pembayaran sawah' }, { key:'gr_upah', label:'Bayar upah gotong & operator' },
     { key:'barang_tambah', label:'Tambah barang baru' }, { key:'supplier_tambah', label:'Tambah supplier baru' },
-    { key:'piutang_bayar', label:'Terima pelunasan piutang' }, { key:'shk_jual', label:'Jual sekam halus' }, { key:'skk_stok', label:'Tambah stok sekam kasar' }, { key:'skk_jual', label:'Jual sekam kasar' }, { key:'beras_catat', label:'Jual / catat beras' }, { key:'bh_karyawan', label:'Atur karyawan bagi hasil' }, { key:'pos_hold', label:'Tahan (hold) keranjang' }, { key:'pos_kasbon', label:'Jual dengan kasbon karyawan' }, { key:'pos_pulsa', label:'Jual pulsa & token listrik' }, { key:'pos_shift', label:'Buka & tutup shift' }, { key:'pos_retur', label:'Retur barang penjualan' }, { key:'barang_ubah', label:'Ubah data barang' }, { key:'barang_hapus', label:'Hapus barang' }, { key:'barang_impor', label:'Impor barang dari Excel' }, { key:'stok_koreksi', label:'Koreksi stok' }, { key:'opname_simpan', label:'Simpan hasil stock opname' }, { key:'supplier_ubah', label:'Ubah data supplier' }, { key:'supplier_hapus', label:'Hapus supplier' }, { key:'beli_simpan', label:'Catat pembelian (restock)' }, { key:'utang_bayar', label:'Bayar utang supplier' }, { key:'panen_catat', label:'Simpan catatan panen' }, { key:'gabah_jual', label:'Jual gabah & terima bayaran' }, { key:'pp_biaya', label:'Catat pengeluaran panen' }, { key:'nb_simpan', label:'Simpan timbangan' }, { key:'musim_atur', label:'Tambah & ubah sawah / musim' }, { key:'keluar_tambah', label:'Tambah pengeluaran' }, { key:'keluar_ubah', label:'Ubah pengeluaran' }, { key:'keluar_hapus', label:'Hapus pengeluaran' },
+    { key:'piutang_bayar', label:'Terima pelunasan piutang' }, { key:'shk_jual', label:'Jual sekam halus' }, { key:'skk_stok', label:'Tambah stok sekam kasar' }, { key:'skk_jual', label:'Jual sekam kasar' }, { key:'beras_catat', label:'Jual / catat beras' }, { key:'bh_karyawan', label:'Atur karyawan bagi hasil' }, { key:'pos_hold', label:'Tahan (hold) keranjang' }, { key:'pos_kasbon', label:'Jual dengan kasbon karyawan' }, { key:'pos_pulsa', label:'Jual PPOB (pulsa, token, tagihan)' }, { key:'pos_shift', label:'Buka & tutup shift' }, { key:'pos_retur', label:'Retur barang penjualan' }, { key:'barang_ubah', label:'Ubah data barang' }, { key:'barang_hapus', label:'Hapus barang' }, { key:'barang_impor', label:'Impor barang dari Excel' }, { key:'stok_koreksi', label:'Koreksi stok' }, { key:'opname_simpan', label:'Simpan hasil stock opname' }, { key:'supplier_ubah', label:'Ubah data supplier' }, { key:'supplier_hapus', label:'Hapus supplier' }, { key:'beli_simpan', label:'Catat pembelian (restock)' }, { key:'utang_bayar', label:'Bayar utang supplier' }, { key:'panen_catat', label:'Simpan catatan panen' }, { key:'gabah_jual', label:'Jual gabah & terima bayaran' }, { key:'pp_biaya', label:'Catat pengeluaran panen' }, { key:'nb_simpan', label:'Simpan timbangan' }, { key:'musim_atur', label:'Tambah & ubah sawah / musim' }, { key:'keluar_tambah', label:'Tambah pengeluaran' }, { key:'keluar_ubah', label:'Ubah pengeluaran' }, { key:'keluar_hapus', label:'Hapus pengeluaran' },
     { key:'ekspor', label:'Unduh laporan Excel' },
     { key:'absen', label:'Absen (diri sendiri)' },
     { key:'pengeluaran', label:'Pengeluaran Operasional' },
@@ -12098,7 +12098,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       row.innerHTML =
         '<td style="color:var(--muted);font-size:11px;">' + (i+1) + '</td>' +
         '<td style="font-weight:600;">' + p.nama + '</td>' +
-        '<td><span style="font-size:10.5px;padding:2px 7px;border-radius:100px;background:var(--surface3);color:var(--ink2);">' + (p.digital ? 'Pulsa & Token' : b?.kategori||'—') + '</span></td>' +
+        '<td><span style="font-size:10.5px;padding:2px 7px;border-radius:100px;background:var(--surface3);color:var(--ink2);">' + (p.digital ? 'PPOB' : b?.kategori||'—') + '</span></td>' +
         '<td class="right num" style="font-weight:700;">' + p.qty + ' ' + (b?.satuan||'pcs') + '</td>' +
         '<td class="right money">' + fmtRp(p.omzet) + '</td>' +
         '<td class="right money" style="color:var(--muted);">' + fmtRp(hpp) + '</td>' +
@@ -12240,7 +12240,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
         const kunci = it.digital ? it.nama : it.barcode;
         if(!produkMap[kunci]) {
           const b = masterBarang.find(x=>x.barcode===it.barcode);
-          produkMap[kunci] = { nama:it.nama, kat:(it.digital ? 'Pulsa & Token' : b?.kategori||'—'), qty:0, omzet:0, hpp:it.digital ? 0 : b?.hpp||0 };
+          produkMap[kunci] = { nama:it.nama, kat:(it.digital ? 'PPOB' : b?.kategori||'—'), qty:0, omzet:0, hpp:it.digital ? 0 : b?.hpp||0 };
         }
         const pr = produkMap[kunci];
         if(it.digital) pr.hpp = (pr.hpp * pr.qty + it.hpp * it.qty) / (pr.qty + it.qty);
@@ -13983,7 +13983,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
   let alatKasCounter = 1;
   let pulsaKirim = [];   // { kode, trx, tanggal, jam, oleh, modal, token, kontak, email } satu catatan per pulsa/token yang sudah terkirim
   let saldoPulsa = [];   // { tanggal, jam, tipe:'isi'|'samakan', jumlah, oleh } - ditulis Owner
-  let pulsaSetelan = {};  // { harga:{ pulsa:[[nominal,modal,jual]], token:[...] } } - ditulis Owner
+  let pulsaSetelan = {};  // { harga:{ pulsa:[[nominal,modal,jual]], token:[...] }, admin:{ tagihan, bpjs, pasca } } - ditulis Owner
   let alatSetelan = {};  // tarif traktor & grandong (Owner)
 
   const SB = (function(){
@@ -26607,7 +26607,7 @@ window.addEventListener('load', function(){
     var usaha = [
       { ik:'\uD83C\uDF3E', nama:'Jasa giling', ke:'riwayat', ket:gl.length + ' transaksi \u00b7 ' + kg(jml(gl, function(t){ return t.kg; })), masuk:jml(gl, function(t){ return t.total; }), keluar:0 },
       { ik:'\uD83D\uDED2', nama:'Kasir', ke:'riwayatpos', ket:trxToko + ' transaksi \u00b7 modal ' + pendek(hpp), masuk:omzet, keluar:hpp },
-      { ik:'\u26A1', nama:'Pulsa & Token', ke:'pulsa', ket:dg.n + ' terjual \u00b7 modal ' + pendek(dg.modal), masuk:dg.masuk, keluar:dg.modal },
+      { ik:'\u26A1', nama:'PPOB', ke:'pulsa', ket:dg.n + ' terjual \u00b7 modal ' + pendek(dg.modal), masuk:dg.masuk, keluar:dg.modal },
       { ik:'\uD83C\uDF5A', nama:'Sekam & beras', ke:'riwayathasil', ket:jual.length + ' penjualan \u00b7 modal ' + pendek(modalJual), masuk:jml(jual, function(l){ return l.total; }), keluar:modalJual },
       { ik:'\uD83D\uDE9C', nama:'Traktor', ke:'traktor', alat:'traktor', ket:tr.sawah + ' sawah \u00b7 upah & biaya ' + pendek(tr.upah + tr.biaya), masuk:tr.masuk, keluar:tr.upah + tr.biaya },
       { ik:'\uD83D\uDE9B', nama:'Grandong', ke:'traktor', alat:'grandong', ket:gr.sawah + ' sawah \u00b7 upah & biaya ' + pendek(gr.upah + gr.biaya), masuk:gr.masuk, keluar:gr.upah + gr.biaya },
@@ -26948,13 +26948,14 @@ window.addEventListener('load', function(){
 #pt .pt-besar{padding:16px 10px;border-radius:14px;background:var(--surface2);border:1.5px solid var(--accent);text-align:center;margin-bottom:10px;} #pt .pt-besar b{display:block;font-size:25px;letter-spacing:1px;}
 #pt .pt-br{display:flex;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px solid var(--line);} #pt .pt-br>span:first-child{color:var(--muted);} #pt .pt-br.tot{font-size:16px;font-weight:700;border:0;}
 #pt .pt-awas{padding:9px 12px;border-radius:12px;background:#fff6e0;color:#7a5200;font-size:12px;line-height:1.6;margin:10px 0 0;}
-#pt .pt-item{display:flex;align-items:center;gap:10px;width:100%;padding:10px 2px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;} #pt .pt-item div{flex:1;min-width:0;} #pt .pt-item b,#pt .pt-item small{display:block;} #pt .pt-item small{color:var(--muted);font-size:11.5px;} #pt .pt-item em{font-style:normal;font-size:20px;}
+#pt .pt-item{display:flex;align-items:center;gap:10px;width:100%;padding:10px 2px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer;} #pt .pt-item div{flex:1;min-width:0;} #pt .pt-item b,#pt .pt-item small{display:block;} #pt .pt-item small{color:var(--muted);font-size:11.5px;} #pt .pt-item i{flex:none;width:32px;height:32px;border-radius:10px;color:#fff;display:flex;align-items:center;justify-content:center;}
 #pt .pt-cap{padding:3px 8px;border-radius:9px;font-size:11px;font-weight:700;background:#fff0cc;color:#8a5a00;white-space:nowrap;} #pt .pt-cap.ok{background:#d9f2e8;color:#137353;}
 #pt .pt-hrg{display:grid;grid-template-columns:1fr 1fr 1fr 58px;gap:6px;align-items:center;padding:4px 0;} #pt .pt-hrg input{height:38px;font-size:13px;padding:0 8px;} #pt .pt-hrg i{font-style:normal;text-align:right;color:var(--accent);font-weight:700;font-size:12px;} #pt .pt-hrg i.min{color:var(--red);}
 #pt .pt-kecil{display:block;margin:10px auto 0;padding:6px 10px;border:0;background:none;color:var(--muted);font:600 12px inherit;font-family:inherit;text-decoration:underline;cursor:pointer;}
 #pt .pt-kepala{padding:10px 14px 8px;} #pt .pt-kepala small{display:block;font-size:11.5px;font-weight:600;color:var(--muted);} #pt .pt-kepala small b{color:var(--accent);} #pt .pt-kepala small b.min{color:var(--red);}
 #pt .pt-isi{padding:0 14px 10px;} #pt .pt-kaki{padding:8px 14px calc(10px + env(safe-area-inset-bottom));} #pt .pt-tb{height:42px;} #pt .pt-seg{padding:3px;margin-bottom:8px;} #pt .pt-seg button{height:32px;} #pt input{height:42px;} #pt .pt-ket{margin:3px 2px 6px;}
 #pt .pt-nom{padding:7px 4px;} #pt .pt-br{padding:7px 2px;} #pt .pt-br.tot{font-size:14.5px;}
+#pt .pt-jn{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;margin-bottom:8px;} #pt .pt-jn button{height:48px;padding:0;border:1.5px solid var(--line);border-radius:13px;background:var(--surface2);display:flex;align-items:center;justify-content:center;cursor:pointer;} #pt .pt-jn i{width:34px;height:34px;border-radius:10px;color:#fff;display:flex;align-items:center;justify-content:center;} #pt .pt-jn .on{border:2.5px solid var(--accent);background:var(--surface);} #pt .pt-jn .kosong:not(.on){opacity:.5;} #pt .pt-adm{display:grid;grid-template-columns:1fr 130px;gap:6px;align-items:center;padding:3px 2px;font-weight:600;} #pt .pt-adm span{display:flex;align-items:center;gap:9px;} #pt .pt-adm i{width:28px;height:28px;border-radius:9px;color:#fff;display:flex;align-items:center;justify-content:center;} #pt .pt-adm svg{width:17px;} #pt .pt-adm input{height:38px;text-align:right;font-size:15px;}
 #pt .pt-lb{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 2px 4px;} #pt .pt-lb label{margin:0;white-space:nowrap;} #pt .pt-lb .pt-ket{min-height:0;margin:0;text-align:right;} #pt .pt-lb+input{margin-bottom:8px;} #pt input::placeholder{font-weight:500;font-size:13.5px;}
 #pt .pt-besar{padding:7px 46px;margin-bottom:6px;position:relative;} #pt .pt-besar b{font-size:21px;letter-spacing:.5px;line-height:1.3;white-space:nowrap;} #pt .pt-besar b.tk{font-size:17px;letter-spacing:0;}
 #pt .pt-salin{position:absolute;right:6px;top:50%;margin-top:-18px;width:36px;height:36px;padding:0;border:0;border-radius:10px;background:none;color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;} #pt .pt-salin.ok{background:var(--accent);color:#fff;}
@@ -26963,7 +26964,7 @@ window.addEventListener('load', function(){
 #pt .pt-baris2{display:flex;gap:6px;} #pt .pt-baris2 input{flex:1;min-width:0;} #pt .pt-baris2 .pt-tb{flex:none;font-size:12.5px;}
 </style>
 <script>
-/* Pulsa & Token Listrik: dijual lewat aplikasi agen, dicatat di Kasir.
+/* PPOB (pulsa, token, dan tagihan): dijual lewat aplikasi agen, dicatat di Kasir.
    Harga di pulsaSetelan (Owner), isi saldo di saldoPulsa (Owner), bukti terkirim di pulsaKirim (satu catatan per nomor, jadi dua HP tidak bentrok). */
 (function(){
   var $ = function(i){ return document.getElementById(i); };
@@ -26975,7 +26976,7 @@ window.addEventListener('load', function(){
   var boleh = function(){ return !!currentUser && !!currentUser.role && bolehAkses('pos_pulsa'); };
   var NOMINAL = { pulsa:[5000,10000,15000,20000,25000,30000,50000,100000], token:[20000,50000,100000,200000,500000,1000000] };
   var AWALAN = { Telkomsel:'0811 0812 0813 0821 0822 0823 0851 0852 0853', Indosat:'0814 0815 0816 0855 0856 0857 0858', XL:'0817 0818 0819 0859 0877 0878', Axis:'0831 0832 0833 0838', Tri:'0895 0896 0897 0898 0899', Smartfren:'0881 0882 0883 0884 0885 0886 0887 0888 0889' };
-  var jenis = 'pulsa', nomor = '', kontak = '', pilih = 0, kirimNota = {}, saring = '', draf = null;
+  var jenis = 'pulsa', nomor = '', kontak = '', pilih = 0, tagih = 0, kirimNota = {}, saring = '', draf = null;
 
   function operator(n){ if(n.length >= 4) for(var k in AWALAN) if(AWALAN[k].split(' ').indexOf(n.slice(0, 4)) >= 0) return k; return ''; }
   function pisah(n){ return String(n).replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 '); }
@@ -26984,7 +26985,7 @@ window.addEventListener('load', function(){
   function rapi(v){ v = String(v).replace(/\s/g, ''); return /[^\d+().\-]/.test(v) ? v.toLowerCase().slice(0, 120) : v.replace(/\D/g, '').replace(/^62/, '0').replace(/^8/, '08'); }
   function tulisKontak(v){ return /[^\d\s+().\-]/.test(v) ? String(v).replace(/\s/g, '').toLowerCase() : pisah(v); }
   function macam(n){ return !n ? '' : /^08\d{8,11}$/.test(n) ? 'wa' : RE_EMAIL.test(n) ? 'email' : 'salah'; }
-  function kontakDari(x){ return (x.k && x.k.kontak) || x.i.digital.kontak || (x.i.digital.jenis === 'pulsa' && !x.k ? x.i.digital.no : ''); }
+  function kontakDari(x){ return (x.k && x.k.kontak) || x.i.digital.kontak || (pakaiHp(x.i.digital.jenis) && !x.k ? x.i.digital.no : ''); }
   function isianKontak(nilai){ return '<div class="pt-lb"><label for="pt-kon">Email / WA pembeli</label><span class="pt-ket" id="pt-kket"></span></div><input id="pt-kon" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="Boleh kosong" value="' + aman(tulisKontak(nilai)) + '">'; }
   function pasangKontak(ubah){
     var e = $('pt-kon'), f = function(){ var n = rapi(e.value), m = macam(n), k = $('pt-kket'); k.className = 'pt-ket' + (m === 'salah' ? ' salah' : m ? ' ok' : ''); k.textContent = m === 'email' ? '\u2713 Lewat email, otomatis' : m === 'wa' ? '\u2713 Lewat WA' : m ? 'Belum lengkap' : 'untuk kirim nota'; ubah(n, m); };
@@ -26992,8 +26993,31 @@ window.addEventListener('load', function(){
   }
   var IK_SALIN = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>', IK_OK = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   function besar(judul, n, kelas){ return '<div class="pt-besar"><small>' + judul + '</small><b class="' + (kelas || '') + '">' + pisah(n) + '</b><button type="button" class="pt-salin" data-a="salin" data-no="' + aman(n) + '" title="Salin" aria-label="Salin nomor">' + IK_SALIN + '</button></div>'; }
-  function sah(){ return jenis === 'pulsa' ? /^08\d{8,11}$/.test(nomor) && !!operator(nomor) : /^\d{11,12}$/.test(nomor); }
+  function sah(){ return pakaiHp(jenis) ? /^08\d{8,11}$/.test(nomor) && !!operator(nomor) : JNS[jenis].pola.test(nomor); }
   function harga(j){ return ((pulsaSetelan.harga || {})[j] || []).filter(function(x){ return x[0] > 0 && x[1] > 0 && x[2] > 0; }).sort(function(a, b){ return a[0] - b[0]; }); }
+  /* tagihan listrik: jumlah dari aplikasi agen + biaya admin dari Owner */
+  var JNS = {
+    pulsa:{ ik:'\uD83D\uDCF1', nm:'Pulsa', judul:'Pulsa', no:'Nomor HP', maks:13, contoh:'08\u2026' },
+    token:{ ik:'\uD83D\uDCA1', nm:'Token', judul:'Token Listrik', no:'Nomor meter', pola:/^\d{11,12}$/, maks:12, contoh:'11 atau 12 angka' },
+    tagihan:{ ik:'\uD83E\uDDFE', nm:'Listrik', nama:'Tagihan Listrik', no:'ID pelanggan', pola:/^\d{11,12}$/, maks:12, contoh:'11 atau 12 angka' },
+    bpjs:{ ik:'\uD83C\uDFE5', nm:'BPJS', nama:'BPJS Kesehatan', no:'Nomor VA / kartu', pola:/^(\d{11}|\d{13}|\d{16})$/, maks:16, contoh:'13 atau 16 angka' },
+    pasca:{ ik:'\u260E\uFE0F', nm:'Pascabayar', nama:'HP Pascabayar', no:'Nomor HP', maks:13, contoh:'08\u2026' }
+  };
+  /* logo layanan, digambar sendiri supaya sama di semua HP */
+  function logo(j){
+    var L = { pulsa:['#2a7de1', '<rect x="7" y="2.8" width="10" height="18.4" rx="2.4"/><path d="M10.6 18h2.8"/>'],
+      token:['#e0900c', '<path d="M13 2.5L5.5 13.5H11L10 21.5L18.5 10H13z" fill="currentColor"/>'],
+      tagihan:['#7a5af0', '<path d="M5.5 3v18l2.2-1.5L9.800 21l2.200-1.500L14.200 21l2.100-1.500L18.500 21V3z"/><path d="M12.600 6.500L9.600 11.200h4.800l-3 4.600"/>'],
+      bpjs:['#0f9d63', '<path d="M12 2.600l7.600 2.900v5.700c0 4.700-3.200 8.300-7.600 10.200-4.400-1.900-7.600-5.500-7.600-10.200V5.500z"/><path d="M12 7.800v7.400M8.300 11.500h7.400"/>'],
+      pasca:['#d6457a', '<rect x="4" y="2.800" width="9.600" height="18.400" rx="2.400"/><path d="M7.600 18h2.400"/><path d="M16.500 8.500a5 5 0 0 1 0 7M19 6a8.500 8.500 0 0 1 0 12"/>'] }[j];
+    return '<i style="background:' + L[0] + '"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + L[1] + '</svg></i>';
+  }
+  var TAGIHAN = ['tagihan', 'bpjs', 'pasca'];
+  function perTagihan(j){ return TAGIHAN.indexOf(j) >= 0; }
+  function pakaiHp(j){ return j === 'pulsa' || j === 'pasca'; }
+  function biayaAdmin(j){ var a = (pulsaSetelan.admin || {})[j]; return typeof a === 'number' && a >= 0 ? a : null; }
+  function siapJual(j){ return perTagihan(j) ? biayaAdmin(j) !== null : harga(j).length > 0; }
+  function namaNo(j){ return JNS[j] ? JNS[j].no : 'Nomor'; }
   function kirimDari(kode){ return pulsaKirim.filter(function(x){ return x.kode === kode; })[0]; }
   /* semua pulsa/token yang terjual (yang diretur tidak ikut) */
   function jualan(){
@@ -27012,7 +27036,7 @@ window.addEventListener('load', function(){
   window.ketPulsa = function(i){
     if(!i.digital) return '';
     var k = kirimDari(i.barcode);
-    return '<div style="font-size:11.5px;opacity:.8;margin:-2px 0 4px;">' + (i.digital.jenis === 'pulsa' ? 'No. HP ' : 'No. meter ') + pisah(i.digital.no) + (k ? '' : ' \u00b7 belum dikirim') + '</div>' +
+    return '<div style="font-size:11.5px;opacity:.8;margin:-2px 0 4px;">' + namaNo(i.digital.jenis) + ' ' + pisah(i.digital.no) + (k ? '' : ' \u00b7 belum diproses') + '</div>' +
       (k && k.token ? '<div class="pt-token">TOKEN<b>' + pisah(k.token) + '</b></div>' : '');
   };
   window.pulsaTerkirim = function(kode){ return !!kirimDari(kode); };
@@ -27024,60 +27048,69 @@ window.addEventListener('load', function(){
     g.classList.add('buka');
   }
   function seg(attr, daftar, aktif){ return '<div class="pt-seg">' + daftar.map(function(s){ return '<button type="button" data-' + attr + '="' + s[0] + '" class="' + (aktif === s[0] ? 'on' : '') + '">' + s[1] + '</button>'; }).join('') + '</div>'; }
-  var JENIS = [['pulsa', '\uD83D\uDCF1 Pulsa'], ['token', '\uD83D\uDCA1 Token Listrik']];
+  var JENIS = [['pulsa', '\uD83D\uDCF1 Pulsa'], ['token', '\uD83D\uDCA1 Token'], ['admin', '\uD83E\uDDFE Tagihan']];
+  /* kasir hanya melihat layanan yang harganya sudah diisi Owner */
+  function pilihJenis(){
+    var d = Object.keys(JNS).filter(function(j){ return owner() || siapJual(j); }); if(d.length && d.indexOf(jenis) < 0) jenis = d[0];
+    return d.length ? '<div class="pt-jn">' + d.map(function(j){ return '<button type="button" data-j="' + j + '" class="' + (j === jenis ? 'on' : '') + (siapJual(j) ? '' : ' kosong') + '" title="' + (JNS[j].nama || JNS[j].judul) + '" aria-label="' + (JNS[j].nama || JNS[j].judul) + '">' + logo(j) + '</button>'; }).join('') + '</div>' : '';
+  }
   function barisSaldo(){ var s = saldo(); return '<div class="pt-saldo"><span>Saldo agen</span><b class="' + (s < 0 ? 'min' : '') + '">' + (s < 0 ? '\u2212' : '') + fmtRp(Math.abs(s)) + '</b></div>'; }
 
   function jual(){
-    if(!boleh()){ showToast('Anda tidak punya akses menjual pulsa & token.'); return; }
+    if(!boleh()){ showToast('Anda tidak punya akses menjual PPOB.'); return; }
     if(shiftBelumBuka()) return;
-    var L = harga(jenis);
-    var sd = saldo();
-    layar('Pulsa & Token<small>Saldo agen <b class="' + (sd < 0 ? 'min' : '') + '">' + (sd < 0 ? '\u2212' : '') + fmtRp(Math.abs(sd)) + '</b></small>', seg('j', JENIS, jenis) +
-      (L.length ? '<div class="pt-lb"><label for="pt-no">' + (jenis === 'pulsa' ? 'Nomor HP' : 'Nomor meter / ID') + '</label><span class="pt-ket" id="pt-ket"></span></div><input id="pt-no" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="' + (jenis === 'pulsa' ? '08\u2026' : '11 atau 12 angka') + '" value="' + pisah(nomor) + '">' + isianKontak(kontak) +
-      '<label>Pilih nominal</label><div class="pt-grid">' + L.map(function(x){ return '<button type="button" class="pt-nom' + (x[0] === pilih ? ' on' : '') + '" data-n="' + x[0] + '"><b>' + ribu(x[0]) + '</b><small>' + fmtRp(x[2]) + '</small></button>'; }).join('') + '</div>'
-      : '<div class="pt-awas">Harga ' + (jenis === 'pulsa' ? 'pulsa' : 'token listrik') + ' belum diisi. ' + (owner() ? 'Isi dulu saldo dan harganya sesuai aplikasi agen Anda.' : 'Minta Owner mengisi harganya dulu.') + '</div>'),
+    if(!JNS[jenis]) jenis = 'tagihan';
+    var baris = pilihJenis(), J = JNS[jenis], tg = perTagihan(jenis), L = !siapJual(jenis) ? [] : tg ? [1] : harga(jenis), sd = saldo();
+    layar((baris ? J.nama || J.judul : 'PPOB') + '<small>Saldo agen <b class="' + (sd < 0 ? 'min' : '') + '">' + (sd < 0 ? '\u2212' : '') + fmtRp(Math.abs(sd)) + '</b></small>', baris +
+      (L.length ? '<div class="pt-lb"><label for="pt-no">' + (jenis === 'token' ? 'Nomor meter / ID' : J.no) + '</label><span class="pt-ket" id="pt-ket"></span></div><input id="pt-no" inputmode="numeric" autocomplete="off" maxlength="22" placeholder="' + J.contoh + '" value="' + pisah(nomor) + '">' + isianKontak(kontak) +
+      (tg ? '<div class="pt-lb"><label for="pt-tagih">Jumlah di aplikasi agen</label><span class="pt-ket" id="pt-tgket"></span></div><input id="pt-tagih" inputmode="numeric" autocomplete="off" maxlength="13" placeholder="Total yang harus dibayar" value="' + (tagih ? ribu(tagih) : '') + '">' :
+      '<label>Pilih nominal</label><div class="pt-grid">' + L.map(function(x){ return '<button type="button" class="pt-nom' + (x[0] === pilih ? ' on' : '') + '" data-n="' + x[0] + '"><b>' + ribu(x[0]) + '</b><small>' + fmtRp(x[2]) + '</small></button>'; }).join('') + '</div>')
+      : '<div class="pt-awas">' + (!baris ? 'Harga PPOB' : tg ? 'Biaya admin ' + J.nama : jenis === 'pulsa' ? 'Harga pulsa' : 'Harga token listrik') + ' belum diisi. ' + (owner() ? (tg ? 'Isi dulu biaya admin yang ditambahkan ke pembeli.' : 'Isi dulu saldo dan harganya sesuai aplikasi agen Anda.') : 'Minta Owner mengisinya dulu.') + '</div>'),
       L.length ? '<button type="button" class="pt-tb" data-a="cek" id="pt-lanjut">Lanjut</button>' : owner() ? '<button type="button" class="pt-tb" data-a="atur">Isi Saldo & Harga</button>' : '',
       '<button type="button" class="pt-ik" data-a="riwayat" title="Riwayat" aria-label="Riwayat">\uD83D\uDD58</button>' + (owner() ? '<button type="button" class="pt-ik" data-a="atur" title="Saldo & harga" aria-label="Saldo & harga">\u2699\uFE0F</button>' : ''));
     if(!L.length) return;
-    $('pt-no').oninput = function(){ nomor = this.value.replace(/\D/g, '').replace(/^62(?=8)/, jenis === 'pulsa' ? '0' : '62').slice(0, jenis === 'pulsa' ? 13 : 12); this.value = pisah(nomor); cek(); };
+    $('pt-no').oninput = function(){ nomor = this.value.replace(/\D/g, '').replace(/^62(?=8)/, pakaiHp(jenis) ? '0' : '62').slice(0, J.maks); this.value = pisah(nomor); cek(); };
+    if(tg) $('pt-tagih').oninput = function(){ tagih = angka(this.value); this.value = tagih ? ribu(tagih) : ''; cek(); };
     pasangKontak(function(n){ kontak = n; cek(); });
   }
   function cek(){
     var k = $('pt-ket'), op = operator(nomor); k.className = 'pt-ket'; k.textContent = '';
-    if(jenis === 'pulsa'){ if(op){ k.textContent = '\u2713 ' + op; k.className = 'pt-ket ok'; } else if(nomor.length >= 4){ k.textContent = 'Awalan nomor tidak dikenal, cek lagi'; k.className = 'pt-ket salah'; } else k.textContent = 'Operator terbaca sendiri dari nomornya'; }
+    if(pakaiHp(jenis)){ if(op){ k.textContent = '\u2713 ' + op; k.className = 'pt-ket ok'; } else if(nomor.length >= 4){ k.textContent = 'Awalan nomor tidak dikenal, cek lagi'; k.className = 'pt-ket salah'; } else k.textContent = 'Operator terbaca sendiri dari nomornya'; }
     else if(sah()){ k.textContent = '\u2713 ' + nomor.length + ' angka'; k.className = 'pt-ket ok'; }
     else k.textContent = 'Terisi ' + nomor.length + ' angka';
+    if($('pt-tgket')){ $('pt-tgket').textContent = tagih ? 'Bayar ' + fmtRp(tagih + biayaAdmin(jenis)) : 'admin ' + fmtRp(biayaAdmin(jenis)); $('pt-tgket').className = 'pt-ket' + (tagih ? ' ok' : ''); }
     $('pt-lanjut').disabled = !(sah() && terpilih() && macam(kontak) !== 'salah');
   }
-  function terpilih(){ return harga(jenis).filter(function(x){ return x[0] === pilih; })[0]; }
+  function terpilih(){ if(perTagihan(jenis)) return tagih >= 1000 && biayaAdmin(jenis) !== null ? [tagih, tagih, tagih + biayaAdmin(jenis)] : undefined; return harga(jenis).filter(function(x){ return x[0] === pilih; })[0]; }
   function konfirmasi(){
     var x = terpilih(); if(!x || !sah()) return jual();
-    var kurang = tersedia() < x[1], sama = keranjangPOS.concat(belum().map(function(b){ return b.i; })).some(function(i){ return i.digital && i.digital.no === nomor && i.digital.nom === x[0]; });
-    layar('Cek nomornya', besar(jenis === 'pulsa' ? 'Nomor HP \u00b7 ' + operator(nomor) : 'Nomor meter', nomor) + '<div class="pt-br tot"><span>' + (jenis === 'pulsa' ? 'Pulsa ' : 'Token listrik ') + ribu(x[0]) + '</span><b>' + fmtRp(x[2]) + '</b></div>' + (kontak ? '<div class="pt-br"><span>Nota ke</span><b style="overflow-wrap:anywhere;text-align:right">' + aman(tulisKontak(kontak)) + '</b></div>' : '') +
-      '<div class="pt-awas' + (kurang || sama ? '' : ' satu') + '">' + (kurang ? '\u26A0 Saldo agen tidak cukup. ' + (owner() ? 'Isi saldo dulu di \u2699\uFE0F.' : 'Minta Owner mengisi saldo dulu.') : sama ? '\u26A0 Nomor dan nominal yang sama sudah ada dan belum dikirim. Pastikan bukan dobel.' : 'Bacakan ke pembeli, terkirim tidak bisa ditarik lagi') + '</div>',
+    var tg = perTagihan(jenis), kurang = tersedia() < x[1], sama = keranjangPOS.concat(belum().map(function(b){ return b.i; })).some(function(i){ return i.digital && i.digital.no === nomor && i.digital.jenis === jenis && (tg || i.digital.nom === x[0]); });
+    layar('Cek nomornya', besar(namaNo(jenis) + (pakaiHp(jenis) ? ' \u00b7 ' + operator(nomor) : ''), nomor) + (tg ? '<div class="pt-br"><span>' + namaTagihan() + '</span><b>' + fmtRp(x[0]) + '</b></div><div class="pt-br"><span>Biaya admin</span><b>' + fmtRp(x[2] - x[1]) + '</b></div>' : '') + '<div class="pt-br tot"><span>' + (tg ? 'Total bayar' : (jenis === 'pulsa' ? 'Pulsa ' : 'Token listrik ') + ribu(x[0])) + '</span><b>' + fmtRp(x[2]) + '</b></div>' + (kontak ? '<div class="pt-br"><span>Nota ke</span><b style="overflow-wrap:anywhere;text-align:right">' + aman(tulisKontak(kontak)) + '</b></div>' : '') +
+      '<div class="pt-awas' + (kurang || sama ? '' : ' satu') + '">' + (kurang ? '\u26A0 Saldo agen tidak cukup. ' + (owner() ? 'Isi saldo dulu di \u2699\uFE0F.' : 'Minta Owner mengisi saldo dulu.') : sama ? '\u26A0 ' + (tg ? 'Tagihan nomor ini' : 'Nomor dan nominal yang sama') + ' sudah ada dan belum diproses. Pastikan bukan dobel.' : tg ? 'Cocokkan nama pelanggan di aplikasi agen' : 'Bacakan ke pembeli, terkirim tidak bisa ditarik lagi') + '</div>',
       '<button type="button" class="pt-tb dua" data-a="jual">Ubah</button><button type="button" class="pt-tb" data-a="masuk"' + (kurang ? ' disabled' : '') + '>Benar, masukkan</button>');
   }
+  function namaTagihan(){ return jenis === 'pasca' ? 'Pascabayar ' + operator(nomor) : JNS[jenis].nama; }
   function masuk(){
     var x = terpilih(); if(!x || !sah() || tersedia() < x[1]) return konfirmasi();
-    var op = jenis === 'pulsa' ? operator(nomor) : '';
-    keranjangPOS.push({ barcode:'PLS-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase(), nama:(jenis === 'pulsa' ? 'Pulsa ' + op : 'Token Listrik') + ' ' + ribu(x[0]), qty:1, harga:x[2], hpp:x[1], digital:{ jenis:jenis, op:op, no:nomor, nom:x[0], kontak:kontak } });
-    nomor = ''; kontak = ''; pilih = 0; tutup(); renderKeranjangPOS(); showToast('\u2713 Masuk keranjang');
+    var op = pakaiHp(jenis) ? operator(nomor) : '';
+    keranjangPOS.push({ barcode:'PLS-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase(), nama:perTagihan(jenis) ? namaTagihan() : (jenis === 'pulsa' ? 'Pulsa ' + op : 'Token Listrik') + ' ' + ribu(x[0]), qty:1, harga:x[2], hpp:x[1], digital:{ jenis:jenis, op:op, no:nomor, nom:x[0], kontak:kontak } });
+    nomor = ''; kontak = ''; pilih = 0; tagih = 0; tutup(); renderKeranjangPOS(); showToast('\u2713 Masuk keranjang');
   }
 
   function kirim(kode){
     var x = cari(kode); if(!x) return riwayat();
     if(x.k) return selesai(kode);
     var d = x.i.digital, kb = (x.t.metode === 'Tunai' || x.t.metode === 'Split') ? x.t.kembalian || 0 : 0;
-    var tk = d.jenis === 'token';
-    layar('Kirim sekarang', besar(aman(x.i.nama), d.no) + '<div class="pt-br"><span>Pembayaran</span><b>' + aman(x.t.metode) + ' \u00b7 ' + fmtRp(x.t.total) + ' \u2713</b></div>' + (kb > 0 ? '<div class="pt-br"><span>Kembalian</span><b>' + fmtRp(kb) + '</b></div>' : '') +
-      '<div class="pt-awas satu" style="margin-bottom:8px">Salin nomor, kirim di aplikasi agen, ' + (tk ? 'isi token' : 'lalu kembali') + '</div>' +
+    var tk = d.jenis === 'token', tb = perTagihan(d.jenis), sd = tb ? 'Dibayar' : 'Terkirim';
+    layar(tb ? 'Bayar sekarang' : 'Kirim sekarang', besar(aman(x.i.nama), d.no) + (tb ? '<div class="pt-br"><span>Bayar di aplikasi agen</span><b>' + fmtRp(d.nom) + '</b></div>' : '') + '<div class="pt-br"><span>Pembayaran</span><b>' + aman(x.t.metode) + ' \u00b7 ' + fmtRp(x.t.total) + ' \u2713</b></div>' + (kb > 0 ? '<div class="pt-br"><span>Kembalian</span><b>' + fmtRp(kb) + '</b></div>' : '') +
+      '<div class="pt-awas satu" style="margin-bottom:8px">Salin nomor, ' + (tb ? 'bayar' : 'kirim') + ' di aplikasi agen, ' + (tk ? 'isi token' : 'lalu kembali') + '</div>' +
       (tk ? '<div class="pt-lb"><label for="pt-tok">Token 20 angka</label><span class="pt-ket" id="pt-tket"></span></div><input id="pt-tok" inputmode="numeric" autocomplete="off" maxlength="26" placeholder="0000 0000 0000 0000 0000">' : '') +
       isianKontak(kontakDari(x)),
-      '<button type="button" class="pt-tb" data-a="terkirim" data-i="' + kode + '" id="pt-ok">Sudah Terkirim</button><button type="button" class="pt-tb" data-a="terkirimwa" data-i="' + kode + '" id="pt-okwa">Terkirim & Kirim WA</button>');
+      '<button type="button" class="pt-tb" data-a="terkirim" data-i="' + kode + '" id="pt-ok">Sudah Terkirim</button><button type="button" class="pt-tb" data-a="terkirimwa" data-i="' + kode + '" id="pt-okwa">' + sd + ' & Kirim WA</button>');
     var mc = '', periksa = function(){
       var n = tk ? $('pt-tok').value.replace(/\D/g, '').length : 20, w = mc === 'wa';
       if(tk){ $('pt-tket').textContent = n ? (n === 20 ? '\u2713 ' : '') + n + ' dari 20' : 'dari aplikasi agen'; $('pt-tket').className = 'pt-ket' + (n === 20 ? ' ok' : ''); }
-      $('pt-ok').disabled = n !== 20 || mc === 'salah'; $('pt-ok').classList.toggle('dua', w); $('pt-ok').textContent = mc === 'email' ? 'Terkirim & Kirim Email' : 'Sudah Terkirim';
+      $('pt-ok').disabled = n !== 20 || mc === 'salah'; $('pt-ok').classList.toggle('dua', w); $('pt-ok').textContent = mc === 'email' ? sd + ' & Kirim Email' : 'Sudah ' + sd;
       $('pt-okwa').style.display = w ? '' : 'none'; $('pt-okwa').disabled = n !== 20;
     };
     if(tk) $('pt-tok').oninput = function(){ this.value = pisah(this.value.replace(/\D/g, '').slice(0, 20)); periksa(); };
@@ -27085,8 +27118,8 @@ window.addEventListener('load', function(){
   }
   function teksNota(x){
     var d = x.i.digital, k = x.k;
-    return ['*SEMOGA BERKAH*', 'Nota ' + x.i.nama, '', (d.jenis === 'pulsa' ? 'No. HP: ' : 'No. meter: ') + pisah(d.no)].concat(k.token ? ['Token: *' + pisah(k.token) + '*'] : ['Status: terkirim'],
-      ['Harga: ' + fmtRp(x.i.harga * (x.i.qty || 1)), 'Tanggal: ' + formatTanggalID(k.tanggal) + ' ' + k.jam, 'No. transaksi: ' + x.t.id, '', 'Terima kasih.']).join('\n');
+    return ['*SEMOGA BERKAH*', 'Nota ' + x.i.nama, '', namaNo(d.jenis) + ': ' + pisah(d.no)].concat(k.token ? ['Token: *' + pisah(k.token) + '*'] : perTagihan(d.jenis) ? ['Status: *LUNAS*', 'Tagihan: ' + fmtRp(d.nom), 'Biaya admin: ' + fmtRp(x.i.harga - d.nom)] : ['Status: terkirim'],
+      [(perTagihan(d.jenis) ? 'Total: ' : 'Harga: ') + fmtRp(x.i.harga * (x.i.qty || 1)), 'Tanggal: ' + formatTanggalID(k.tanggal) + ' ' + k.jam, 'No. transaksi: ' + x.t.id, '', 'Terima kasih.']).join('\n');
   }
   function simpanKontak(x, n){ if(x.k.kontak !== n){ x.k.kontak = n; SB.touch(); } }
   function kirimWa(kode, n){
@@ -27098,7 +27131,7 @@ window.addEventListener('load', function(){
     var x = cari(kode); if(!x || !x.k || macam(n) !== 'email' || kirimNota[kode] === 1) return; simpanKontak(x, n); SB.touch();
     var ulang = 0, akhir = function(gagal){
       kirimNota[kode] = gagal || 0; var y = cari(kode);
-      if(!gagal && y && y.k){ y.k.email = { ke:n, jam:jam() }; tambahLog('Pulsa', 'Nota ' + y.i.nama + ' ke email', y.t.id); SB.touch(); }
+      if(!gagal && y && y.k){ y.k.email = { ke:n, jam:jam() }; tambahLog('PPOB', 'Nota ' + y.i.nama + ' ke email', y.t.id); SB.touch(); }
       if(!statusNota(kode)) showToast(gagal ? '\u26A0 Nota gagal terkirim ke email' : '\u2713 Nota terkirim ke email');
     }, coba = function(){
       var y = cari(kode); if(!y || !y.k) return akhir('Data tidak ditemukan');
@@ -27116,7 +27149,7 @@ window.addEventListener('load', function(){
       var tok = $('pt-tok') ? $('pt-tok').value.replace(/\D/g, '') : '';
       if(x.i.digital.jenis === 'token' && tok.length !== 20) return;
       pulsaKirim.push({ kode:kode, trx:x.t.id, tanggal:_todaySim(), jam:jam(), oleh:siapa(), modal:x.i.hpp, token:tok, kontak:m === 'salah' ? '' : n });
-      tambahLog('Pulsa', x.i.nama + ' terkirim', x.t.id + ' \u00b7 ' + x.i.digital.no);
+      tambahLog('PPOB', x.i.nama + ' terkirim', x.t.id + ' \u00b7 ' + x.i.digital.no);
       SB.touch(); segar(); try { renderRiwayatPOS(); } catch(e){}
     }
     if(keWa) kirimWa(kode, n); else if(m === 'email') kirimEmail(kode, n);
@@ -27125,7 +27158,7 @@ window.addEventListener('load', function(){
   }
   function selesai(kode){
     var x = cari(kode); if(!x || !x.k) return riwayat();
-    layar('\u2713 Terkirim', besar(aman(x.i.nama), x.i.digital.no) + (x.k.token ? besar('Token', x.k.token, 'tk') : '') +
+    layar(perTagihan(x.i.digital.jenis) ? '\u2713 Lunas' : '\u2713 Terkirim', besar(aman(x.i.nama), x.i.digital.no) + (x.k.token ? besar('Token', x.k.token, 'tk') : '') +
       '<div class="pt-br"><span>' + aman(x.t.id) + '</span><b>' + formatTanggalID(x.k.tanggal) + ' ' + aman(x.k.jam) + '</b></div><div class="pt-br" style="margin-bottom:8px"><span>Oleh</span><b>' + aman(x.k.oleh) + '</b></div>' +
       isianKontak(kontakDari(x)) + '<div class="pt-ket" id="pt-nota" data-i="' + kode + '"></div>' +
       (owner() ? '<button type="button" class="pt-kecil" data-a="batal" data-i="' + kode + '">Batalkan status terkirim</button>' : ''),
@@ -27134,23 +27167,25 @@ window.addEventListener('load', function(){
   }
   function riwayat(){
     var L = jualan().filter(function(x){ return !saring || (saring === 'belum') === !x.k; }).reverse(), n = L.length;
-    layar('Riwayat Pulsa & Token', seg('s', [['', 'Semua'], ['belum', 'Belum dikirim'], ['sudah', 'Terkirim']], saring) +
-      (n ? L.slice(0, 100).map(function(x){ return '<button type="button" class="pt-item" data-r="' + aman(x.i.barcode) + '"><em>' + (x.i.digital.jenis === 'pulsa' ? '\uD83D\uDCF1' : '\uD83D\uDCA1') + '</em><div><b>' + aman(x.i.nama) + '</b><small>' + pisah(x.i.digital.no) + ' \u00b7 ' + formatTanggalID(x.t.tanggal) + '</small></div><span class="pt-cap' + (x.k ? ' ok' : '') + '">' + (x.k ? 'Terkirim' : 'Belum dikirim') + '</span></button>'; }).join('') + (n > 100 ? '<div class="pt-ket" style="text-align:center">100 terbaru dari ' + n + '</div>' : '')
-        : '<div class="pt-ket" style="text-align:center;padding:24px 0">' + (saring === 'belum' ? 'Semua sudah dikirim.' : 'Belum ada transaksi.') + '</div>'), boleh() ? '<button type="button" class="pt-tb" data-a="mulai">+ Jual Pulsa / Token</button>' : '');
+    layar('Riwayat PPOB', seg('s', [['', 'Semua'], ['belum', 'Belum diproses'], ['sudah', 'Selesai']], saring) +
+      (n ? L.slice(0, 100).map(function(x){ return '<button type="button" class="pt-item" data-r="' + aman(x.i.barcode) + '">' + logo(JNS[x.i.digital.jenis] ? x.i.digital.jenis : 'tagihan') + '<div><b>' + aman(x.i.nama) + '</b><small>' + pisah(x.i.digital.no) + ' \u00b7 ' + formatTanggalID(x.t.tanggal) + '</small></div><span class="pt-cap' + (x.k ? ' ok' : '') + '">' + (x.k ? 'Selesai' : 'Belum diproses') + '</span></button>'; }).join('') + (n > 100 ? '<div class="pt-ket" style="text-align:center">100 terbaru dari ' + n + '</div>' : '')
+        : '<div class="pt-ket" style="text-align:center;padding:24px 0">' + (saring === 'belum' ? 'Semua sudah diproses.' : 'Belum ada transaksi.') + '</div>'), boleh() ? '<button type="button" class="pt-tb" data-a="mulai">+ Jual PPOB</button>' : '');
   }
 
   /* ---------- Owner: saldo dan harga ---------- */
   function atur(){
     if(!owner()) return;
     if(!draf){ draf = {}; ['pulsa', 'token'].forEach(function(j){ var ada = ((pulsaSetelan.harga || {})[j] || []).map(function(x){ return x.slice(); }); NOMINAL[j].forEach(function(n){ if(!ada.some(function(x){ return x[0] === n; })) ada.push([n, 0, 0]); }); draf[j] = ada.sort(function(a, b){ return a[0] - b[0]; }); }); }
-    var log = saldoPulsa.slice(-3).reverse();
+    if(!draf.admin){ draf.admin = {}; TAGIHAN.forEach(function(j){ draf.admin[j] = biayaAdmin(j); }); }
+    var log = saldoPulsa.slice(-3).reverse(), tg = jenis !== 'pulsa' && jenis !== 'token';
     layar('Saldo & Harga', barisSaldo() + '<div class="pt-baris2"><input id="pt-isi" inputmode="numeric" autocomplete="off" placeholder="Nominal saldo" aria-label="Nominal saldo"><button type="button" class="pt-tb" data-a="isi">+ Isi</button><button type="button" class="pt-tb dua" data-a="samakan">Samakan</button></div><div class="pt-ket"><b>+ Isi</b> saat Anda top up. <b>Samakan</b> kalau saldonya beda dengan aplikasi agen: ketik saldo yang tampil di sana.</div>' +
       (log.length ? '<div style="margin-bottom:10px">' + log.map(function(x){ return '<div class="pt-br" style="padding:5px 2px;font-size:12px"><span>' + formatTanggalID(x.tanggal) + ' \u00b7 ' + (x.tipe === 'isi' ? 'Isi saldo' : 'Disamakan') + '</span><b>' + (x.jumlah < 0 ? '\u2212' : '+') + fmtRp(Math.abs(x.jumlah)) + '</b></div>'; }).join('') + '</div>' : '') +
-      seg('h', JENIS, jenis) + '<div class="pt-hrg"><label>Nominal</label><label>Modal</label><label>Harga jual</label><label style="text-align:right">Untung</label></div>' +
+      seg('h', JENIS, tg ? 'admin' : jenis) + (tg ? '<label>Biaya admin per pembayaran</label>' + TAGIHAN.map(function(j){ return '<div class="pt-adm"><span>' + logo(j) + JNS[j].nama + '</span><input inputmode="numeric" autocomplete="off" maxlength="9" placeholder="kosong" data-adm="' + j + '" aria-label="Biaya admin ' + JNS[j].nama + '" value="' + (draf.admin[j] === null ? '' : ribu(draf.admin[j])) + '"></div>'; }).join('') + '<div class="pt-ket" style="margin-top:6px">Ditambahkan ke jumlah tagihan, jadi untung Anda. Yang kosong tidak muncul di Kasir.</div>' : '<div class="pt-hrg"><label>Nominal</label><label>Modal</label><label>Harga jual</label><label style="text-align:right">Untung</label></div>' +
       draf[jenis].map(function(x, i){ return '<div class="pt-hrg">' + (x[3] ? '<input inputmode="numeric" data-p="' + i + ',0" placeholder="Nominal" value="' + (x[0] ? ribu(x[0]) : '') + '">' : '<b>' + ribu(x[0]) + '</b>') + '<input inputmode="numeric" data-p="' + i + ',1" placeholder="0" aria-label="Modal ' + ribu(x[0]) + '" value="' + (x[1] ? ribu(x[1]) : '') + '"><input inputmode="numeric" data-p="' + i + ',2" placeholder="0" aria-label="Harga jual ' + ribu(x[0]) + '" value="' + (x[2] ? ribu(x[2]) : '') + '"><i></i></div>'; }).join('') +
-      '<button type="button" class="pt-kecil" data-a="tambah">+ Nominal lain</button><div class="pt-ket">Yang modal atau harganya kosong tidak muncul di Kasir.</div>',
+      '<button type="button" class="pt-kecil" data-a="tambah">+ Nominal lain</button><div class="pt-ket">Yang modal atau harganya kosong tidak muncul di Kasir.</div>'),
       '<button type="button" class="pt-tb" data-a="simpan">Simpan Harga</button>');
     var hitung = function(b, x){ var i = b.querySelector('i'), u = x[2] - x[1]; i.textContent = x[1] && x[2] ? (u < 0 ? '\u2212' : '') + ribu(Math.abs(u)) : ''; i.className = u < 0 ? 'min' : ''; };
+    g.querySelectorAll('[data-adm]').forEach(function(e){ e.oninput = function(){ var a = e.value.replace(/\D/g, ''); draf.admin[e.dataset.adm] = a ? +a : null; e.value = a ? ribu(+a) : ''; }; });
     $('pt-isi').oninput = function(){ var n = angka(this.value); this.value = this.value.replace(/\D/g, '') ? ribu(n) : ''; };
     g.querySelectorAll('[data-p]').forEach(function(e){ var p = e.dataset.p.split(','), x = draf[jenis][p[0]]; hitung(e.parentNode, x); e.oninput = function(){ var n = angka(e.value); x[p[1]] = n; e.value = n ? ribu(n) : ''; hitung(e.parentNode, x); }; });
   }
@@ -27159,7 +27194,7 @@ window.addEventListener('load', function(){
     var t = $('pt-isi').value.trim(), n = angka(t); if(!t || (tipe === 'isi' && !n)){ showToast('Isi nominal saldonya dulu.'); return; }
     var j = tipe === 'isi' ? n : n - saldo(); if(!j){ showToast('Saldo sudah sama.'); return; }
     saldoPulsa.push({ tanggal:_todaySim(), jam:jam(), tipe:tipe, jumlah:j, oleh:siapa() });
-    tambahLog('Pulsa', (tipe === 'isi' ? 'Isi saldo agen ' : 'Saldo agen disamakan jadi ') + fmtRp(n), ''); SB.touch(); atur(); showToast('\u2713 Saldo agen ' + fmtRp(saldo()));
+    tambahLog('PPOB', (tipe === 'isi' ? 'Isi saldo agen ' : 'Saldo agen disamakan jadi ') + fmtRp(n), ''); SB.touch(); atur(); showToast('\u2713 Saldo agen ' + fmtRp(saldo()));
   }
   function simpan(){
     if(!owner()) return;
@@ -27169,14 +27204,14 @@ window.addEventListener('load', function(){
       draf[j].forEach(function(x){ if(!x[1] && !x[2]) return; if(!x[0]) salah = 'Isi nominalnya dulu.'; else if(!x[1] || !x[2]) salah = 'Nominal ' + ribu(x[0]) + ': isi modal dan harga jual.'; else if(ada[x[0]]) salah = 'Nominal ' + ribu(x[0]) + ' tertulis dua kali.'; ada[x[0]] = 1; baru[j].push([x[0], x[1], x[2]]); });
     });
     if(salah){ showToast('\u26A0 ' + salah); return; }
-    pulsaSetelan = Object.assign({}, pulsaSetelan, { harga:baru }); draf = null;
-    tambahLog('Pulsa', 'Harga pulsa & token diubah', ''); SB.touch(); jual(); showToast('\u2713 Harga tersimpan');
+    pulsaSetelan = Object.assign({}, pulsaSetelan, { harga:baru, admin:draf.admin }); draf = null;
+    tambahLog('PPOB', 'Harga & biaya admin diubah', ''); SB.touch(); jual(); showToast('\u2713 Harga tersimpan');
   }
 
   g.addEventListener('click', function(e){
     if(e.target === g){ if(!draf) tutup(); return; }
     var b = e.target.closest('button'); if(!b) return; var D = b.dataset;
-    if(D.j){ jenis = D.j; nomor = ''; kontak = ''; pilih = 0; return jual(); }
+    if(D.j){ jenis = D.j; nomor = ''; kontak = ''; pilih = 0; tagih = 0; return jual(); }
     if(D.h){ jenis = D.h; return atur(); }
     if(D.n){ pilih = +D.n; g.querySelectorAll('.pt-nom').forEach(function(x){ x.classList.toggle('on', x === b); }); return cek(); }
     if(D.s !== undefined){ saring = D.s; return riwayat(); }
@@ -27199,7 +27234,7 @@ window.addEventListener('load', function(){
       case 'terkirimwa': return tandai(i, true);
       case 'notawa': var kt = rapi($('pt-kon').value); return macam(kt) === 'email' ? kirimEmail(i, kt) : kirimWa(i, kt);
       case 'cetak': var x = cari(i); tutup(); if(x) cetakStrukPOS(x.t.id); return;
-      case 'batal': return bukaConfirmModal('Batalkan status terkirim? Transaksi ini kembali ke Belum dikirim dan modalnya kembali ke saldo agen.', function(){ if(!owner()) return; pulsaKirim = pulsaKirim.filter(function(k){ return k.kode !== i; }); tambahLog('Pulsa', 'Status terkirim dibatalkan', i); SB.touch(); try { renderRiwayatPOS(); } catch(e){} kirim(i); segar(); }, { title:'Batalkan Terkirim', label:'Ya, Batalkan' });
+      case 'batal': return bukaConfirmModal('Batalkan status terkirim? Transaksi ini kembali ke Belum diproses dan modalnya kembali ke saldo agen.', function(){ if(!owner()) return; pulsaKirim = pulsaKirim.filter(function(k){ return k.kode !== i; }); tambahLog('PPOB', 'Status terkirim dibatalkan', i); SB.touch(); try { renderRiwayatPOS(); } catch(e){} kirim(i); segar(); }, { title:'Batalkan Terkirim', label:'Ya, Batalkan' });
     }
   });
   function salin(n, b){
@@ -27216,13 +27251,13 @@ window.addEventListener('load', function(){
   /* ---------- pintu masuk: Kasir dan Transaksi ---------- */
   function segar(){
     var bar = $('pos-kategori-bar'), c = $('pt-chip'), b = boleh();
-    if(bar && b && !c){ c = document.createElement('button'); c.type = 'button'; c.id = 'pt-chip'; c.className = 'pos-kat-chip'; c.textContent = '\u26A1 Pulsa & Token'; c.onclick = jual; bar.insertBefore(c, bar.children[1] || null); }
+    if(bar && b && !c){ c = document.createElement('button'); c.type = 'button'; c.id = 'pt-chip'; c.className = 'pos-kat-chip'; c.textContent = '\u26A1 PPOB'; c.onclick = jual; bar.insertBefore(c, bar.children[1] || null); }
     else if(c && !b) c.remove();
     var n = b ? belum().length : 0, tt = $('pt-tunda');
     if(bar && !tt){ tt = document.createElement('button'); tt.type = 'button'; tt.id = 'pt-tunda'; tt.onclick = function(){ saring = 'belum'; riwayat(); }; bar.parentNode.insertBefore(tt, bar.nextSibling); }
-    if(tt){ var h = '\u23F3<span>' + n + ' pulsa/token belum dikirim</span>Lihat \u203A'; if(tt._h !== h) tt.innerHTML = tt._h = h; tt.classList.toggle('ada', n > 0); }
+    if(tt){ var h = '\u23F3<span>' + n + ' PPOB belum diproses</span>Lihat \u203A'; if(tt._h !== h) tt.innerHTML = tt._h = h; tt.classList.toggle('ada', n > 0); }
     var rf = document.querySelector('#rpos-panel-transaksi .us-filter');
-    if(rf && !$('pt-riw')){ var r = document.createElement('button'); r.type = 'button'; r.id = 'pt-riw'; r.className = 'btn secondary'; r.textContent = '\u26A1 Riwayat Pulsa & Token'; r.onclick = function(){ saring = ''; riwayat(); }; rf.parentNode.insertBefore(r, rf); }
+    if(rf && !$('pt-riw')){ var r = document.createElement('button'); r.type = 'button'; r.id = 'pt-riw'; r.className = 'btn secondary'; r.textContent = '\u26A1 Riwayat PPOB'; r.onclick = function(){ saring = ''; riwayat(); }; rf.parentNode.insertBefore(r, rf); }
     if($('pt-riw')) $('pt-riw').style.display = b ? '' : 'none';
   }
   window.segarPulsa = segar;
@@ -27276,7 +27311,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-135254', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-140200', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); disentuh = true; }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
