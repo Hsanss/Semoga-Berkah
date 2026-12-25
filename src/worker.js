@@ -322,6 +322,27 @@ async function akun(env, ctx, u, req, target) {
 
 /* ---------- lupa password ---------- */
 const emailSiap = k => !!(k && k.kunci && /^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(k.url || ''));
+/* Nota pulsa/token ke email pembeli. Isinya disusun dari data di server, jadi tidak bisa dipakai mengirim tulisan bebas. */
+async function kirimNota(env, u, req) {
+  const b = await bacaBody(req), email = String(b.email || '').trim().toLowerCase();
+  if (!(await pemeriksaIzin(env, u))(TULIS_COLL.pulsaKirim)) throw new Tolak(403, 'Akun ini tidak punya izin mengirim nota.');
+  if (email.length > 120 || !RE_EMAIL.test(email)) throw new Tolak(400, 'Email pembeli tidak valid.');
+  const baca = async (coll, uid) => { const r = await satu(env, 'SELECT data FROM items WHERE coll = ? AND uid = ? AND deleted = 0', coll, String(uid || '')); try { return r && JSON.parse(r.data); } catch (e) { return null; } };
+  const k = await baca('pulsaKirim', b.kirim), t = await baca('semuaTransaksiPOS', b.trx);
+  const i = k && t && t.id === k.trx && (t.items || []).find(x => x.digital && x.barcode === k.kode);
+  if (!i) throw new Tolak(404, 'Data belum sampai di server.');
+  const kirim = ((await bacaKV(env, 'gajiSetelan')) || {}).kirim;
+  if (!emailSiap(kirim)) throw new Tolak(503, 'Pengiriman email belum diatur oleh Owner.');
+  await batasi(env, 'nota:' + u.username, 40, JAM);
+  await batasi(env, 'nota-hari', 80, HARI);   // sisanya untuk kode password dan slip gaji
+  const pisah = n => String(n || '').replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 '), rp = n => 'Rp ' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+$)/g, '.');
+  const isi = { kunci: kirim.kunci, jenis: 'nota', email, judul: String(i.nama || 'Pulsa'), token: pisah(k.token), baris: [
+    [i.digital.jenis === 'pulsa' ? 'Nomor HP' : 'Nomor meter', pisah(i.digital.no)], ['Harga', rp(i.subtotal || i.harga * (i.qty || 1))],
+    ['Tanggal', String(k.tanggal || '').split('-').reverse().join('-') + ' ' + String(k.jam || '')], ['No. transaksi', String(t.id)]] };
+  const j = await fetch(kirim.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(isi) }).then(r => r.json()).catch(() => null);
+  if (!j || !j.ok) { console.error('Email nota gagal:', (j && j.error) || 'tidak dijawab'); throw new Tolak(502, 'Pengirim email menolak. Coba lagi.'); }
+  return balas(200, { ok: true });
+}
 async function mintaKode(env, ctx, req) {
   const email = emailSah((await bacaBody(req)).email);
   await batasi(env, 'kode-ip:' + ipDari(req), 10, JAM);
@@ -455,6 +476,7 @@ async function layani(req, env, ctx) {
     if (!dari) throw new Tolak(403, 'Permintaan ditolak.');
     return env.KABAR.get(env.KABAR.idFromName('semua')).fetch(req);
   }
+  if (p === '/api/nota' && m === 'POST') return kirimNota(env, u, req);
   const a = /^\/api\/users(?:\/([^/]+))?$/.exec(p);
   if (a) {
     let target = '';
