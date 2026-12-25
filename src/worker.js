@@ -322,7 +322,7 @@ async function akun(env, ctx, u, req, target) {
 
 /* ---------- lupa password ---------- */
 const emailSiap = k => !!(k && k.kunci && /^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(k.url || ''));
-/* Nota pulsa/token ke email pembeli. Isinya disusun dari data di server, jadi tidak bisa dipakai mengirim tulisan bebas. */
+/* Nota PPOB ke email pembeli. Isinya disusun dari data di server, jadi tidak bisa dipakai mengirim tulisan bebas. */
 async function kirimNota(env, u, req) {
   const b = await bacaBody(req), email = String(b.email || '').trim().toLowerCase();
   if (!(await pemeriksaIzin(env, u))(TULIS_COLL.pulsaKirim)) throw new Tolak(403, 'Akun ini tidak punya izin mengirim nota.');
@@ -336,9 +336,9 @@ async function kirimNota(env, u, req) {
   await batasi(env, 'nota:' + u.username, 40, JAM);
   await batasi(env, 'nota-hari', 80, HARI);   // sisanya untuk kode password dan slip gaji
   const pisah = n => String(n || '').replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 '), rp = n => 'Rp ' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+$)/g, '.');
-  const tagihan = i.digital.jenis === 'tagihan', total = i.subtotal || i.harga * (i.qty || 1);
+  const tagihan = i.digital.jenis !== 'pulsa' && i.digital.jenis !== 'token', total = i.subtotal || i.harga * (i.qty || 1);
   const isi = { kunci: kirim.kunci, jenis: 'nota', email, judul: String(i.nama || 'Pulsa'), token: pisah(k.token), baris: [
-    [i.digital.jenis === 'pulsa' ? 'Nomor HP' : tagihan ? 'ID pelanggan' : 'Nomor meter', pisah(i.digital.no)],
+    [({ pulsa: 'Nomor HP', pasca: 'Nomor HP', token: 'Nomor meter', bpjs: 'Nomor VA / kartu' })[i.digital.jenis] || 'ID pelanggan', pisah(i.digital.no)],
     ...(tagihan ? [['Status', 'LUNAS'], ['Tagihan', rp(i.digital.nom)], ['Biaya admin', rp(total - i.digital.nom)]] : []), [tagihan ? 'Total' : 'Harga', rp(total)],
     ['Tanggal', String(k.tanggal || '').split('-').reverse().join('-') + ' ' + String(k.jam || '')], ['No. transaksi', String(t.id)]] };
   const j = await fetch(kirim.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(isi) }).then(r => r.json()).catch(() => null);
