@@ -64,6 +64,7 @@ const TABEL = [
   `CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v INTEGER NOT NULL)`,
   `INSERT OR IGNORE INTO meta (k, v) VALUES ('seq', 0)`,
   `CREATE TABLE IF NOT EXISTS jaga (x INTEGER NOT NULL CHECK (x = 1))`,
+  `CREATE TABLE IF NOT EXISTS berkas (id TEXT PRIMARY KEY, coll TEXT NOT NULL, uid TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS kode (email TEXT PRIMARY KEY, sidik TEXT NOT NULL, habis INTEGER NOT NULL, dikirim INTEGER NOT NULL, coba INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS percobaan (kunci TEXT PRIMARY KEY, n INTEGER NOT NULL, sampai INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS push_kunci (id INTEGER PRIMARY KEY CHECK (id = 1), publik TEXT NOT NULL, rahasia TEXT NOT NULL)`,
@@ -273,7 +274,75 @@ async function simpan(env, ctx, u, body) {
   }
   kabari(env, ctx);
   ppobBaru(env, ctx, u, pakai);
+  if (pakai.some(o => FOTO_DRIVE[o.coll])) ctx.waitUntil(pindahFoto(env, ctx, pakai).catch(e => console.error('Foto ke Drive gagal:', e && e.message)));
   return balas(200, { ok: true, vers });
+}
+
+/* ---------- foto di Google Drive ----------
+   Foto absen dan bukti bayar dikirim ke folder Drive lewat skrip pengirim email Owner; di data hanya tersisa "drive:<id>".
+   Kalau Drive gagal, fotonya tetap tersimpan di database, jadi tidak ada yang hilang. */
+const FOTO_DRIVE = { absensi: [['masuk', 'foto'], ['pulang', 'foto']], semuaTransaksiPOS: [['bukti']] };
+async function skrip(env, isi) {
+  const kirim = ((await bacaKV(env, 'gajiSetelan')) || {}).kirim;
+  if (!emailSiap(kirim)) return null;
+  const j = await fetch(kirim.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ kunci: kirim.kunci }, isi)) }).then(r => r.json()).catch(() => null);
+  if (!j || !j.ok) console.error('Drive:', isi.jenis, (j && j.error) || 'tidak dijawab');
+  return j && j.ok ? j : null;
+}
+async function buangFoto(env, id) {
+  if (await skrip(env, { jenis: 'buang', id })) await perintah(env, 'DELETE FROM berkas WHERE id = ?', id).run();
+}
+async function pindahFoto(env, ctx, pakai) {
+  let jatah = 12;   // batas panggilan keluar per permintaan
+  for (const o of pakai) {
+    const jalur = FOTO_DRIVE[o.coll]; if (!jalur) continue;
+    const r = await satu(env, 'SELECT ver, deleted, milik, data FROM items WHERE coll = ? AND uid = ?', o.coll, o.uid);
+    if (!r) continue;
+    let data = r.deleted ? '' : r.data || '';
+    if (data.includes('"data:image/')) {
+      const d = JSON.parse(data), baru = [];
+      for (const k of jalur) {
+        const induk = k.length > 1 ? d[k[0]] : d, nama = k[k.length - 1], v = induk && induk[nama];
+        const m = typeof v === 'string' && /^data:(image\/(?:jpeg|webp|png));base64,([A-Za-z0-9+/=]+)$/.exec(v);
+        if (!m || jatah <= 0) continue;
+        jatah--;
+        const j = await skrip(env, { jenis: 'simpan', mime: m[1], data: m[2], nama: (o.coll === 'absensi' ? 'absen ' : 'bukti ') + o.uid + (k.length > 1 ? ' ' + k[0] : '') + '.' + m[1].split('/')[1] });
+        if (!j || !j.id) continue;
+        await perintah(env, 'INSERT OR REPLACE INTO berkas (id, coll, uid) VALUES (?, ?, ?)', j.id, o.coll, o.uid).run();
+        induk[nama] = 'drive:' + j.id; baru.push(j.id);
+      }
+      if (baru.length) {
+        const isi = JSON.stringify(d);
+        try {   // hanya ditulis kalau catatannya belum berubah selagi foto diunggah
+          await env.DB.batch([
+            perintah(env, SQL_JAGA, JSON.stringify([[o.coll, o.uid, r.ver]])),
+            perintah(env, `UPDATE meta SET v = v + 1 WHERE k = 'seq'`),
+            perintah(env, SQL_TULIS, o.coll, o.uid, 0, 0, r.milik, isi)
+          ]);
+          data = isi; kabari(env, ctx);
+        } catch (e) {
+          for (const id of baru) await buangFoto(env, id);
+          continue;
+        }
+      }
+    }
+    // foto yang sudah dihapus di aplikasi ikut dipindah ke Sampah Drive
+    for (const x of await semua(env, 'SELECT id FROM berkas WHERE coll = ? AND uid = ?', o.coll, o.uid)) {
+      if (!data.includes('drive:' + x.id) && jatah > 0) { jatah--; await buangFoto(env, x.id); }
+    }
+  }
+}
+/* Foto hanya dikirim kalau akun ini memang boleh melihat catatan yang memuatnya */
+async function berkas(env, u, url) {
+  const id = url.searchParams.get('id') || '', tidak = new Tolak(404, 'Foto tidak ditemukan.');
+  if (!/^[\w-]{10,100}$/.test(id)) throw tidak;
+  const p = await satu(env, 'SELECT coll, uid FROM berkas WHERE id = ?', id); if (!p) throw tidak;
+  const r = await satu(env, 'SELECT coll, uid, ver, seq, deleted, milik, data FROM items WHERE coll = ? AND uid = ?', p.coll, p.uid);
+  const s = r && !r.deleted && saring(u, r);
+  if (!s || !String(s.data).includes('"drive:' + id + '"')) throw tidak;
+  const j = await skrip(env, { jenis: 'ambil', id });
+  if (!j || !/^image\/(jpeg|webp|png)$/.test(j.mime)) throw new Tolak(502, 'Foto belum bisa diambil. Coba lagi.');
+  return balas(200, { ok: true, data: 'data:' + j.mime + ';base64,' + j.data });
 }
 
 /* ---------- akun ---------- */
@@ -562,6 +631,7 @@ async function layani(req, env, ctx) {
     return env.KABAR.get(env.KABAR.idFromName('semua')).fetch(req);
   }
   if (p === '/api/nota' && m === 'POST') return kirimNota(env, u, req);
+  if (p === '/api/berkas' && m === 'GET') return berkas(env, u, url);
   if (p === '/api/push') return daftarPush(env, u, req);
   const a = /^\/api\/users(?:\/([^/]+))?$/.exec(p);
   if (a) {
