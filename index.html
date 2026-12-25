@@ -14976,7 +14976,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     if(cam.frameLama){
       var tot=0; for(var j=0;j<g.length;j++) tot+=Math.abs(g[j]-cam.frameLama[j]);
       var rata=tot/g.length; cam.gerakMaks=Math.max(cam.gerakMaks||0,rata); cam.jmlFrame=(cam.jmlFrame||0)+1;
-      if(cam.jmlFrame>=8){ cam.gerak=cam.gerakMaks; cam.siap.gerak=cam.gerak>=0.35; if(!cam.siap.gerak) cam.errGerak='Gambar kamera diam — gerakkan kepala sedikit'; nilaiUlang(); }
+      if(cam.jmlFrame>=6){ cam.gerak=cam.gerakMaks; cam.siap.gerak=cam.gerak>=0.35; if(!cam.siap.gerak) cam.errGerak='Gambar kamera diam — gerakkan kepala sedikit'; nilaiUlang(); }
     }
     cam.frameLama=g;
   }
@@ -14992,7 +14992,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     var P=window.WajahAbsen, v=document.getElementById('ab-video'), gagal=false, hilang=0, w;
     var baru=function(){ var a=P.milik(currentUser.username); w=cam.wj={acuan:a&&a.ciri&&a.ciri.length?a:null, menunggu:!!a&&a.status==='menunggu', cocok:0, beda:0, hasil:null, jarak:null, arah:Math.random()<.5?1:-1, gerak:false, tanpaGerak:false, lolos:false, mulai:0}; };
     var kabar=function(ok,teks){ cam.siap.wajah=ok; cam.teksWajah=teks; cam.errWajah=ok===false?teks:''; nilaiUlang(); };
-    baru(); try{ await Promise.race([P.siapkan(), new Promise(function(_,batal){ setTimeout(batal,40000); })]); }catch(e){ gagal=true; }   /* HP/sinyal lambat: absen tetap bisa, ditandai */
+    baru(); try{ await Promise.race([P.siapkan(), new Promise(function(_,batal){ setTimeout(batal,25000); })]); }catch(e){ gagal=true; }   /* HP/sinyal lambat: absen tetap bisa, ditandai */
     while(cam.stream===aliran){
       var r; try{ r=gagal?P.terang(v):await P.lihat(v,!w.acuan?0:w.hasil==='cocok'?.17:.5); }catch(e){ gagal=true; continue; }
       if(cam.stream!==aliran) return;
@@ -15018,7 +15018,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
           else kabar(w.beda>=3?false:null,w.beda>=3?'Wajah belum cocok. Lepas topi atau masker, hadap ke kamera':'Mencocokkan wajah…');
         }
       }
-      await new Promise(function(ok){ setTimeout(ok,220); });
+      await new Promise(function(ok){ setTimeout(ok,90); });
     }
   }
   function liveOverlay(){
@@ -15057,7 +15057,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       var tr=cam.stream.getVideoTracks()[0]; cam.label=(tr&&tr.label)||'';
       var v=document.getElementById('ab-video'); v.srcObject=cam.stream; await v.play().catch(function(){});
       cam.siap.kamera=true;
-      cam.timerGerak=setInterval(cekGerak,250); jagaWajah(cam.stream);
+      cam.timerGerak=setInterval(cekGerak,180); jagaWajah(cam.stream);
     }catch(e){ cam.siap.kamera=false; cam.errKamera=e&&e.name==='NotAllowedError'?'Izin kamera ditolak — izinkan kamera di browser':'Kamera tidak bisa dibuka'; }
     cam.watch=navigator.geolocation.watchPosition(function(p){
       var c=p.coords; cam.sampel.push({lat:c.latitude,lng:c.longitude,acc:c.accuracy,t:p.timestamp});
@@ -15162,7 +15162,8 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     if(r) h+='<div class="ab-bd-row">'+badgeTanda(r)+'</div>';
     if(window.innerWidth>768 && sa() && sa().kasir===currentUser.username) h+='<div class="ab-info">Shift aktif: <b>'+esc(sa().id)+'</b> (dibuka '+esc(sa().waktuBukaLabel||'')+')</div>';
     if(s.lat==null) h+='<div class="ab-info warn">Lokasi tempat kerja belum diatur. '+(currentUser.role==='Owner'?'<a class="tautan" href="javascript:void(0)" onclick="navigateTo(\'rekapabsen\');bukaSetelanAbsen()">Atur sekarang</a>':'Minta pemilik mengaturnya.')+'</div>';
-    if(window.WajahAbsen){ var wm=WajahAbsen.milik(currentUser.username);
+    if(window.WajahAbsen){ if(tahap!=='selesai' && document.getElementById('panel-absen').classList.contains('active')) WajahAbsen.hangatkan();
+      var wm=WajahAbsen.milik(currentUser.username);
       if(!wm||wm.status==='ditolak') h+='<div class="ab-info warn">'+(wm?'Pendaftaran wajah ditolak Owner. ':'Wajah belum didaftarkan. ')+'<a class="tautan" href="javascript:void(0)" onclick="navigateTo(\'akunsaya\')">Daftarkan di Akun Saya</a></div>';
       else if(wm.status==='menunggu') h+='<div class="ab-info">Wajah menunggu persetujuan Owner.</div>'; }
     h+='<div class="ab-catatan-kecil">Foto diambil langsung dari kamera (bukan galeri). Waktu memakai jam server, lokasi diperiksa ke radius tempat kerja.</div>';
@@ -16061,9 +16062,17 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       var s = document.createElement('script'); s.src = 'js/wajah/face-api.js'; s.onload = ok; s.onerror = function(){ s.remove(); gagal(new Error('muat')); }; document.head.appendChild(s);
     }).then(async function(){
       var F = faceapi, d = new URL('js/wajah/', location.href).href;
+      try { F.tf.env().set('WEBGL_USE_SHAPES_UNIFORMS', true); } catch(e){}
       try { await F.tf.setBackend('webgl'); await F.tf.ready(); } catch(e){ await F.tf.setBackend('cpu'); await F.tf.ready(); }
       await Promise.all([F.nets.tinyFaceDetector.loadFromUri(d), F.nets.faceLandmark68Net.loadFromUri(d), F.nets.faceRecognitionNet.loadFromUri(d)]);
-      var kosong = document.createElement('canvas'); kosong.width = kosong.height = 160; kosong.getContext('2d').fillRect(0, 0, 160, 160);
+      var hitam = function(n){ var c = document.createElement('canvas'); c.width = c.height = n; c.getContext('2d').fillRect(0, 0, n, n); return c; }, kosong = hitam(160);
+      /* semua program chip grafis dikompilasi sekaligus (bukan satu per satu): jauh lebih cepat */
+      if(F.tf.getBackend() === 'webgl') try {
+        F.tf.env().set('ENGINE_COMPILE_ONLY', true);
+        var hs = [await F.nets.tinyFaceDetector.forward(hitam(320), 320), await F.nets.faceLandmark68Net.forward(hitam(112)), await F.nets.faceRecognitionNet.forward(hitam(150))];
+        await F.tf.backend().checkCompileCompletionAsync(); F.tf.backend().getUniformLocations();
+        hs.forEach(function(x){ if(x && x.dispose) x.dispose(); });
+      } catch(e){} finally { F.tf.env().set('ENGINE_COMPILE_ONLY', false); }
       await F.detectAllFaces(kosong, new F.TinyFaceDetectorOptions({ inputSize:320 })); await F.detectFaceLandmarks(kosong); await F.computeFaceDescriptor(kosong);
     }).catch(function(e){ siap = null; throw e; });
     return siap;
@@ -16103,7 +16112,9 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
   function beda(a, b){ var j = 0; for(var i = 0; i < a.length; i++) j += (a[i]-b[i])*(a[i]-b[i]); return Math.sqrt(j); }
   function jarak(ciri, w){ return Math.min.apply(null, w.ciri.map(function(x){ return beda(ciri, x); })); }
   function milik(u){ var a = wajahAkun.filter(function(w){ return w.username === u; }); return a.filter(function(w){ return w.status === 'sah'; })[0] || a.filter(function(w){ return w.status === 'menunggu'; })[0] || a[0] || null; }
-  window.WajahAbsen = { BATAS:BATAS, siapkan:siapkan, terang:terang, lihat:lihat, jarak:jarak, milik:milik };
+  /* mulai bersiap sejak menu Absen dibuka, sebelum kamera ditekan */
+  var hangat = false; function hangatkan(){ if(hangat) return; hangat = true; setTimeout(function(){ siapkan().catch(function(){ hangat = false; }); }, 350); }
+  window.WajahAbsen = { BATAS:BATAS, siapkan:siapkan, hangatkan:hangatkan, terang:terang, lihat:lihat, jarak:jarak, milik:milik };
 
   /* ---------- pendaftaran di Akun Saya ---------- */
   var STATUS = { sah:'Sudah aktif untuk absen', menunggu:'Menunggu persetujuan Owner', ditolak:'Ditolak Owner, silakan daftar ulang' };
@@ -16123,6 +16134,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     var w = milik(currentUser.username);
     if(w && w.status === 'sah' && currentUser.role !== 'Owner'){ showToast('Wajah sudah aktif. Minta Owner menghapusnya dulu untuk daftar ulang.'); return; }
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ alert('Kamera tidak didukung di browser ini.'); return; }
+    hangatkan();
     bukaConfirmModal('Wajah Anda dipakai hanya untuk mencocokkan absen. Datanya disimpan di server toko, hanya bisa dibuka Anda dan Owner, dan bisa dihapus Owner kapan saja. Setuju?', mulai, { title:'Daftarkan Wajah', label:'Setuju & Mulai', color:'var(--accent)' });
   };
   async function mulai(){
@@ -16152,7 +16164,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
           n++; tahan = 0; lukisLangkah(n);
         }
       }
-      await new Promise(function(ok){ setTimeout(ok, 180); });
+      await new Promise(function(ok){ setTimeout(ok, 90); });
     }
     if(aliran !== saya) return;
     var owner = currentUser.role === 'Owner', isi = { nama:currentUser.nama || currentUser.username, ciri:ciri, foto:foto, status:owner ? 'sah' : 'menunggu', waktu:Date.now() };
@@ -27109,7 +27121,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-120259', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-125318', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); disentuh = true; }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
