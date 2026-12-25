@@ -4138,19 +4138,19 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
 
     <div class="card-grid card-grid-3">
       <div class="stat-card">
-        <div class="stat-label">Transaksi Hari Ini</div>
+        <div class="stat-label"><span class="rp-pj">Transaksi Hari Ini</span><span class="rp-pd">Transaksi</span></div>
         <div class="stat-value num" id="rp-count-hari">0</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Pendapatan Hari Ini</div>
+        <div class="stat-label"><span class="rp-pj">Pendapatan Hari Ini</span><span class="rp-pd">Hari Ini</span></div>
         <div class="stat-value money" id="rp-total-hari">Rp 0</div>
       </div>
       <div class="stat-card">
-        <div class="stat-label">Pendapatan Bulan Ini</div>
+        <div class="stat-label"><span class="rp-pj">Pendapatan Bulan Ini</span><span class="rp-pd">Bulan Ini</span></div>
         <div class="stat-value money" id="rp-total-bulan">Rp 0</div>
       </div>
       <div class="stat-card" id="rp-laba-kartu" style="display:none;">
-        <div class="stat-label">Laba Bersih Hari Ini</div>
+        <div class="stat-label"><span class="rp-pj">Laba Bersih Hari Ini</span><span class="rp-pd">Laba</span></div>
         <div class="stat-value money" id="rp-laba-hari">Rp 0</div>
       </div>
     </div>
@@ -8612,6 +8612,9 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     kartuLaba.style.display = pemilik ? '' : 'none';
     kartuLaba.parentNode.classList.toggle('rp-empat', pemilik);
     document.getElementById('rp-laba-hari').textContent = pemilik ? fmtRp(Math.round(txHariIni.reduce((s,t)=>s + t.total - t.items.reduce((m,i)=>m + (i.hpp || 0) * i.qty, 0), 0))) : '';
+
+    /* angka panjang dikecilkan supaya muat di kartu sebaris */
+    setTimeout(()=>{ ['rp-total-hari','rp-total-bulan','rp-laba-hari'].forEach(i=>{ const v = document.getElementById(i); v.style.removeProperty('font-size'); for(let u = 12; u >= 9 && v.clientWidth && v.scrollWidth > v.clientWidth; u--) v.style.setProperty('font-size', u + 'px', 'important'); }); }, 60);
 
     const table = document.getElementById('tabel-riwayatpos');
     const emptyNote = document.getElementById('riwayatpos-empty-note');
@@ -18473,10 +18476,11 @@ html[data-theme="dark"] body.tb-dua #app-topbar-right>div.tb-baris2{background:r
   #panel-riwayatpos .card-grid .stat-value{font-size:14px!important;margin-top:4px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   #panel-riwayatpos .card-grid .stat-card{text-align:center;}
   #panel-riwayatpos .card-grid .stat-label{min-height:0;white-space:nowrap;letter-spacing:-.01em;justify-content:center;}
-  #panel-riwayatpos .card-grid.rp-empat{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
-  #panel-riwayatpos .card-grid:not(.rp-empat) .stat-label{font-size:9.5px!important;}
-  #panel-riwayatpos .card-grid.rp-empat .stat-label{font-size:11px!important;}
-  #panel-riwayatpos .card-grid.rp-empat .stat-value{font-size:16px!important;}
+  #panel-riwayatpos .card-grid.rp-empat{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;}
+  #panel-riwayatpos .card-grid.rp-empat .stat-card{padding:9px 3px!important;}
+  #panel-riwayatpos .card-grid .rp-pj{display:none;}
+  #panel-riwayatpos .card-grid .rp-pd{display:inline;}
+  #panel-riwayatpos .card-grid.rp-empat .stat-value{font-size:13px!important;letter-spacing:-.02em;}
   #panel-pos .pos-right:not(.kosong){max-height:62vh!important;}
   /* keranjang berisi: ringkas dulu (tap untuk buka) agar produk berikutnya tetap bisa dipilih */
   #panel-pos .pos-right:not(.kosong):not(.buka){max-height:52px!important;overflow:hidden!important;}
@@ -27001,7 +27005,7 @@ window.addEventListener('load', function(){
 #pt-chip{border:1px solid var(--accent);color:var(--accent);font-weight:700;white-space:nowrap;}
 #pt-tunda{display:none;align-items:center;gap:8px;width:calc(100% - 24px);margin:8px 12px 0;padding:9px 12px;border:1px solid #e8b04a;border-radius:12px;background:#fff6e0;color:#7a5200;font-weight:600;font-size:12.5px;font-family:inherit;text-align:left;cursor:pointer;}
 #pt-tunda.ada{display:flex;} #pt-tunda span{flex:1;}
-@media(min-width:769px){#panel-riwayatpos .card-grid.rp-empat{grid-template-columns:repeat(4,1fr);}}
+.rp-pd{display:none;} @media(min-width:769px){#panel-riwayatpos .card-grid.rp-empat{grid-template-columns:repeat(4,1fr);}}
 .pt-token{margin:4px 0 8px;padding:7px 4px;border:1px solid currentColor;border-radius:4px;text-align:center;font-weight:700;} .pt-token b{display:block;font-size:15px;letter-spacing:.5px;}
 #pt{position:fixed;inset:0;z-index:1250;display:none;align-items:flex-end;justify-content:center;background:rgba(10,30,24,.5);font-size:13px;color:var(--ink);}
 #pt.buka{display:flex;}
@@ -27440,7 +27444,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-145355', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-145852', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); disentuh = true; }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
