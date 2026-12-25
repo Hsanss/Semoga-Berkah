@@ -27402,6 +27402,29 @@ window.addEventListener('load', function(){
   var dariAlamat = /^#ppob=([\w%-]+)$/.exec(location.hash); if(dariAlamat){ history.replaceState(null, '', location.pathname + location.search); dariNotif(decodeURIComponent(dariAlamat[1])); }
 })();
 </script>
+<script>/* Foto yang disimpan di Google Drive ("drive:<id>") diambil lewat server saat akan ditampilkan */
+(function(){
+  var ada = new Map(), KOSONG = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 4 4%22%3E%3Crect width=%224%22 height=%224%22 fill=%22%23cfe3da%22/%3E%3C/svg%3E';
+  function isi(img){
+    var s = img.getAttribute('src');
+    if(!s || s.indexOf('drive:') !== 0) return;
+    var id = s.slice(6), p = ada.get(id);
+    img.dataset.drive = id; img.src = KOSONG;
+    if(!p){
+      p = SB.api('/api/berkas?id=' + encodeURIComponent(id)).then(function(r){ if(!r.ok || !r.body.data) throw new Error('foto'); return r.body.data; });
+      ada.set(id, p); p.catch(function(){ ada.delete(id); });
+    }
+    p.then(function(d){ if(img.dataset.drive === id && img.getAttribute('src') === KOSONG) img.src = d; })
+     .catch(function(){ img.alt = 'Foto belum bisa dimuat'; });
+  }
+  new MutationObserver(function(ms){
+    ms.forEach(function(m){
+      if(m.type === 'attributes'){ if(m.target.tagName === 'IMG') isi(m.target); return; }
+      m.addedNodes.forEach(function(n){ if(n.nodeType !== 1) return; if(n.tagName === 'IMG') isi(n); else n.querySelectorAll('img[src^="drive:"]').forEach(isi); });
+    });
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+})();
+</script>
 <script>/* setelah login: Owner ke dashboard, lainnya ke Absen */
 (function(){ var asli = SB.login; SB.login = async function(u, p){ await asli(u, p); navigateTo(currentUser.role === 'Owner' ? 'dashboard' : 'absen'); renderShiftPanel(); }; })();
 </script>
@@ -27444,7 +27467,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-145852', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-152347', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); disentuh = true; }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
