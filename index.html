@@ -13981,7 +13981,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
   let alatKerjaCounter = 1;
   let alatKas = [];      // { id, alat, tipe:'biaya'|'upah', tanggal, jenis, nama, jumlah, ket }
   let alatKasCounter = 1;
-  let pulsaKirim = [];   // { kode, trx, tanggal, jam, oleh, modal, token } satu catatan per pulsa/token yang sudah terkirim
+  let pulsaKirim = [];   // { kode, trx, tanggal, jam, oleh, modal, token, kontak, email } satu catatan per pulsa/token yang sudah terkirim
   let saldoPulsa = [];   // { tanggal, jam, tipe:'isi'|'samakan', jumlah, oleh } - ditulis Owner
   let pulsaSetelan = {};  // { harga:{ pulsa:[[nominal,modal,jual]], token:[...] } } - ditulis Owner
   let alatSetelan = {};  // tarif traktor & grandong (Owner)
@@ -21097,6 +21097,7 @@ function tutupStrukPOS(){
       "    if (d.tes) return jawab({ ok: true, sisa: MailApp.getRemainingDailyQuota() });",
       "    if (!/^[^\\s@,;]+@[^\\s@,;]+\\.[^\\s@,;]{2,}$/.test(d.email || '')) return jawab({ ok: false, error: 'Email tidak valid' });",
       "    if (d.jenis === 'kode') return kirimKode(d);",
+      "    if (d.jenis === 'nota') return kirimNota(d);",
       "    return kirimSlip(d);",
       "  } catch (err) {",
       "    return jawab({ ok: false, error: String(err) });",
@@ -21138,6 +21139,21 @@ function tutupStrukPOS(){
       "    '<p style=\"margin:14px 0 0;color:#8a9a94;font-size:11px\">Email otomatis, tidak perlu dibalas.</p>' +",
       "    '</div></div></div>';",
       "  MailApp.sendEmail({ to: d.email, subject: d.kode + ' adalah kode verifikasi Anda', body: teks, htmlBody: html, name: 'Semoga Berkah' });",
+      "  return jawab({ ok: true });",
+      "}",
+      "",
+      "function kirimNota(d) {",
+      "  const judul = String(d.judul || '').slice(0, 80), baris = Array.isArray(d.baris) ? d.baris.slice(0, 12) : [], token = String(d.token || '').replace(/[^\\d ]/g, '').slice(0, 30);",
+      "  if (!judul || !baris.length) return jawab({ ok: false, error: 'Nota tidak valid' });",
+      "  const teks = judul + '\\n\\n' + (token ? 'TOKEN: ' + token + '\\n\\n' : '') + baris.map(function (b) { return String(b[0]).slice(0, 40) + ': ' + String(b[1]).slice(0, 80); }).join('\\n') + '\\n\\nTerima kasih.';",
+      "  const html = '<div style=\"background:#eef5f2;padding:24px 12px;font-family:Arial,sans-serif;color:#1f2d27\">' +",
+      "    '<div style=\"max-width:420px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden\">' +",
+      "    '<div style=\"background:#17805f;color:#ffffff;padding:18px 22px;font-size:18px;font-weight:bold\">Semoga Berkah</div>' +",
+      "    '<div style=\"padding:22px;font-size:14px;line-height:1.6\"><p style=\"margin:0 0 12px\"><b>' + aman(judul) + '</b></p>' +",
+      "    (token ? '<div style=\"background:#eef5f2;border-radius:12px;padding:14px;text-align:center;font-size:21px;font-weight:bold;color:#17805f;margin-bottom:12px\">' + token + '</div>' : '') +",
+      "    '<table style=\"width:100%;border-collapse:collapse;font-size:14px\">' + baris.map(function (b) { return '<tr><td style=\"padding:7px 0;color:#5d6f68;border-bottom:1px solid #e4ece8\">' + aman(String(b[0]).slice(0, 40)) + '</td><td style=\"padding:7px 0;text-align:right;border-bottom:1px solid #e4ece8\"><b>' + aman(String(b[1]).slice(0, 80)) + '</b></td></tr>'; }).join('') + '</table>' +",
+      "    '<p style=\"margin:16px 0 0;color:#8a9a94;font-size:11px\">Terima kasih. Email otomatis, tidak perlu dibalas.</p></div></div></div>';",
+      "  MailApp.sendEmail({ to: d.email, subject: 'Nota ' + judul, body: teks, htmlBody: html, name: 'Semoga Berkah' });",
       "  return jawab({ ok: true });",
       "}",
       "",
@@ -26936,6 +26952,14 @@ window.addEventListener('load', function(){
 #pt .pt-cap{padding:3px 8px;border-radius:9px;font-size:11px;font-weight:700;background:#fff0cc;color:#8a5a00;white-space:nowrap;} #pt .pt-cap.ok{background:#d9f2e8;color:#137353;}
 #pt .pt-hrg{display:grid;grid-template-columns:1fr 1fr 1fr 58px;gap:6px;align-items:center;padding:4px 0;} #pt .pt-hrg input{height:38px;font-size:13px;padding:0 8px;} #pt .pt-hrg i{font-style:normal;text-align:right;color:var(--accent);font-weight:700;font-size:12px;} #pt .pt-hrg i.min{color:var(--red);}
 #pt .pt-kecil{display:block;margin:10px auto 0;padding:6px 10px;border:0;background:none;color:var(--muted);font:600 12px inherit;font-family:inherit;text-decoration:underline;cursor:pointer;}
+#pt .pt-kepala{padding:10px 14px 8px;} #pt .pt-kepala small{display:block;font-size:11.5px;font-weight:600;color:var(--muted);} #pt .pt-kepala small b{color:var(--accent);} #pt .pt-kepala small b.min{color:var(--red);}
+#pt .pt-isi{padding:0 14px 10px;} #pt .pt-kaki{padding:8px 14px calc(10px + env(safe-area-inset-bottom));} #pt .pt-tb{height:42px;} #pt .pt-seg{padding:3px;margin-bottom:8px;} #pt .pt-seg button{height:32px;} #pt input{height:42px;} #pt .pt-ket{margin:3px 2px 6px;}
+#pt .pt-nom{padding:7px 4px;} #pt .pt-br{padding:7px 2px;} #pt .pt-br.tot{font-size:14.5px;}
+#pt .pt-lb{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 2px 4px;} #pt .pt-lb label{margin:0;white-space:nowrap;} #pt .pt-lb .pt-ket{min-height:0;margin:0;text-align:right;} #pt .pt-lb+input{margin-bottom:8px;} #pt input::placeholder{font-weight:500;font-size:13.5px;}
+#pt .pt-besar{padding:7px 46px;margin-bottom:6px;position:relative;} #pt .pt-besar b{font-size:21px;letter-spacing:.5px;line-height:1.3;white-space:nowrap;} #pt .pt-besar b.tk{font-size:17px;letter-spacing:0;}
+#pt .pt-salin{position:absolute;right:6px;top:50%;margin-top:-18px;width:36px;height:36px;padding:0;border:0;border-radius:10px;background:none;color:var(--accent);display:flex;align-items:center;justify-content:center;cursor:pointer;} #pt .pt-salin.ok{background:var(--accent);color:#fff;}
+#pt .pt-awas{padding:7px 10px;margin:6px 0 0;font-size:11.5px;line-height:1.45;} #pt .pt-awas.satu{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;}
+@media(max-width:374px){#pt .pt-besar b{font-size:19px;} #pt .pt-besar b.tk{font-size:15px;} #pt .pt-awas{font-size:11px;}}
 #pt .pt-baris2{display:flex;gap:6px;} #pt .pt-baris2 input{flex:1;min-width:0;} #pt .pt-baris2 .pt-tb{flex:none;font-size:12.5px;}
 </style>
 <script>
@@ -26951,10 +26975,23 @@ window.addEventListener('load', function(){
   var boleh = function(){ return !!currentUser && !!currentUser.role && bolehAkses('pos_pulsa'); };
   var NOMINAL = { pulsa:[5000,10000,15000,20000,25000,30000,50000,100000], token:[20000,50000,100000,200000,500000,1000000] };
   var AWALAN = { Telkomsel:'0811 0812 0813 0821 0822 0823 0851 0852 0853', Indosat:'0814 0815 0816 0855 0856 0857 0858', XL:'0817 0818 0819 0859 0877 0878', Axis:'0831 0832 0833 0838', Tri:'0895 0896 0897 0898 0899', Smartfren:'0881 0882 0883 0884 0885 0886 0887 0888 0889' };
-  var jenis = 'pulsa', nomor = '', pilih = 0, saring = '', draf = null;
+  var jenis = 'pulsa', nomor = '', kontak = '', pilih = 0, kirimNota = {}, saring = '', draf = null;
 
   function operator(n){ if(n.length >= 4) for(var k in AWALAN) if(AWALAN[k].split(' ').indexOf(n.slice(0, 4)) >= 0) return k; return ''; }
   function pisah(n){ return String(n).replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 '); }
+  /* satu isian untuk email atau WA pembeli. Email terkirim sendiri, WA dibukakan dan tinggal ditekan kirim */
+  var RE_EMAIL = /^[^\s@,;<>"']+@[^\s@,;<>"']+\.[^\s@,;<>"']{2,}$/;
+  function rapi(v){ v = String(v).replace(/\s/g, ''); return /[^\d+().\-]/.test(v) ? v.toLowerCase().slice(0, 120) : v.replace(/\D/g, '').replace(/^62/, '0').replace(/^8/, '08'); }
+  function tulisKontak(v){ return /[^\d\s+().\-]/.test(v) ? String(v).replace(/\s/g, '').toLowerCase() : pisah(v); }
+  function macam(n){ return !n ? '' : /^08\d{8,11}$/.test(n) ? 'wa' : RE_EMAIL.test(n) ? 'email' : 'salah'; }
+  function kontakDari(x){ return (x.k && x.k.kontak) || x.i.digital.kontak || (x.i.digital.jenis === 'pulsa' && !x.k ? x.i.digital.no : ''); }
+  function isianKontak(nilai){ return '<div class="pt-lb"><label for="pt-kon">Email / WA pembeli</label><span class="pt-ket" id="pt-kket"></span></div><input id="pt-kon" type="text" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="120" placeholder="Boleh kosong" value="' + aman(tulisKontak(nilai)) + '">'; }
+  function pasangKontak(ubah){
+    var e = $('pt-kon'), f = function(){ var n = rapi(e.value), m = macam(n), k = $('pt-kket'); k.className = 'pt-ket' + (m === 'salah' ? ' salah' : m ? ' ok' : ''); k.textContent = m === 'email' ? '\u2713 Lewat email, otomatis' : m === 'wa' ? '\u2713 Lewat WA' : m ? 'Belum lengkap' : 'untuk kirim nota'; ubah(n, m); };
+    e.oninput = function(){ e.value = tulisKontak(e.value); f(); }; f();
+  }
+  var IK_SALIN = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>', IK_OK = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function besar(judul, n, kelas){ return '<div class="pt-besar"><small>' + judul + '</small><b class="' + (kelas || '') + '">' + pisah(n) + '</b><button type="button" class="pt-salin" data-a="salin" data-no="' + aman(n) + '" title="Salin" aria-label="Salin nomor">' + IK_SALIN + '</button></div>'; }
   function sah(){ return jenis === 'pulsa' ? /^08\d{8,11}$/.test(nomor) && !!operator(nomor) : /^\d{11,12}$/.test(nomor); }
   function harga(j){ return ((pulsaSetelan.harga || {})[j] || []).filter(function(x){ return x[0] > 0 && x[1] > 0 && x[2] > 0; }).sort(function(a, b){ return a[0] - b[0]; }); }
   function kirimDari(kode){ return pulsaKirim.filter(function(x){ return x.kode === kode; })[0]; }
@@ -26994,65 +27031,106 @@ window.addEventListener('load', function(){
     if(!boleh()){ showToast('Anda tidak punya akses menjual pulsa & token.'); return; }
     if(shiftBelumBuka()) return;
     var L = harga(jenis);
-    layar('Pulsa & Token', barisSaldo() + seg('j', JENIS, jenis) +
-      (L.length ? '<label for="pt-no">' + (jenis === 'pulsa' ? 'Nomor HP' : 'Nomor meter / ID pelanggan') + '</label><input id="pt-no" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="' + (jenis === 'pulsa' ? '08\u2026' : '11 atau 12 angka') + '" value="' + pisah(nomor) + '"><div class="pt-ket" id="pt-ket"></div>' +
+    var sd = saldo();
+    layar('Pulsa & Token<small>Saldo agen <b class="' + (sd < 0 ? 'min' : '') + '">' + (sd < 0 ? '\u2212' : '') + fmtRp(Math.abs(sd)) + '</b></small>', seg('j', JENIS, jenis) +
+      (L.length ? '<div class="pt-lb"><label for="pt-no">' + (jenis === 'pulsa' ? 'Nomor HP' : 'Nomor meter / ID') + '</label><span class="pt-ket" id="pt-ket"></span></div><input id="pt-no" inputmode="numeric" autocomplete="off" maxlength="18" placeholder="' + (jenis === 'pulsa' ? '08\u2026' : '11 atau 12 angka') + '" value="' + pisah(nomor) + '">' + isianKontak(kontak) +
       '<label>Pilih nominal</label><div class="pt-grid">' + L.map(function(x){ return '<button type="button" class="pt-nom' + (x[0] === pilih ? ' on' : '') + '" data-n="' + x[0] + '"><b>' + ribu(x[0]) + '</b><small>' + fmtRp(x[2]) + '</small></button>'; }).join('') + '</div>'
       : '<div class="pt-awas">Harga ' + (jenis === 'pulsa' ? 'pulsa' : 'token listrik') + ' belum diisi. ' + (owner() ? 'Isi dulu saldo dan harganya sesuai aplikasi agen Anda.' : 'Minta Owner mengisi harganya dulu.') + '</div>'),
       L.length ? '<button type="button" class="pt-tb" data-a="cek" id="pt-lanjut">Lanjut</button>' : owner() ? '<button type="button" class="pt-tb" data-a="atur">Isi Saldo & Harga</button>' : '',
       '<button type="button" class="pt-ik" data-a="riwayat" title="Riwayat" aria-label="Riwayat">\uD83D\uDD58</button>' + (owner() ? '<button type="button" class="pt-ik" data-a="atur" title="Saldo & harga" aria-label="Saldo & harga">\u2699\uFE0F</button>' : ''));
     if(!L.length) return;
-    $('pt-no').oninput = function(){ nomor = this.value.replace(/\D/g, '').replace(/^62(?=8)/, jenis === 'pulsa' ? '0' : '62').slice(0, jenis === 'pulsa' ? 13 : 12); this.value = pisah(nomor); cek(); }; cek();
+    $('pt-no').oninput = function(){ nomor = this.value.replace(/\D/g, '').replace(/^62(?=8)/, jenis === 'pulsa' ? '0' : '62').slice(0, jenis === 'pulsa' ? 13 : 12); this.value = pisah(nomor); cek(); };
+    pasangKontak(function(n){ kontak = n; cek(); });
   }
   function cek(){
     var k = $('pt-ket'), op = operator(nomor); k.className = 'pt-ket'; k.textContent = '';
     if(jenis === 'pulsa'){ if(op){ k.textContent = '\u2713 ' + op; k.className = 'pt-ket ok'; } else if(nomor.length >= 4){ k.textContent = 'Awalan nomor tidak dikenal, cek lagi'; k.className = 'pt-ket salah'; } else k.textContent = 'Operator terbaca sendiri dari nomornya'; }
     else if(sah()){ k.textContent = '\u2713 ' + nomor.length + ' angka'; k.className = 'pt-ket ok'; }
     else k.textContent = 'Terisi ' + nomor.length + ' angka';
-    $('pt-lanjut').disabled = !(sah() && terpilih());
+    $('pt-lanjut').disabled = !(sah() && terpilih() && macam(kontak) !== 'salah');
   }
   function terpilih(){ return harga(jenis).filter(function(x){ return x[0] === pilih; })[0]; }
   function konfirmasi(){
     var x = terpilih(); if(!x || !sah()) return jual();
     var kurang = tersedia() < x[1], sama = keranjangPOS.concat(belum().map(function(b){ return b.i; })).some(function(i){ return i.digital && i.digital.no === nomor && i.digital.nom === x[0]; });
-    layar('Cek nomornya', '<div class="pt-besar"><small>' + (jenis === 'pulsa' ? 'Nomor HP \u00b7 ' + operator(nomor) : 'Nomor meter') + '</small><b>' + pisah(nomor) + '</b></div><div class="pt-br"><span>' + (jenis === 'pulsa' ? 'Pulsa' : 'Token listrik') + '</span><b>' + ribu(x[0]) + '</b></div><div class="pt-br tot"><span>Harga jual</span><b>' + fmtRp(x[2]) + '</b></div>' +
-      '<div class="pt-awas">' + (kurang ? '\u26A0 Saldo agen tidak cukup. ' + (owner() ? 'Isi saldo dulu di \u2699\uFE0F.' : 'Minta Owner mengisi saldo dulu.') : sama ? '\u26A0 Nomor dan nominal yang sama sudah ada dan belum dikirim. Pastikan bukan dobel.' : 'Bacakan nomornya ke pembeli. Yang sudah terkirim tidak bisa ditarik lagi.') + '</div>',
+    layar('Cek nomornya', besar(jenis === 'pulsa' ? 'Nomor HP \u00b7 ' + operator(nomor) : 'Nomor meter', nomor) + '<div class="pt-br tot"><span>' + (jenis === 'pulsa' ? 'Pulsa ' : 'Token listrik ') + ribu(x[0]) + '</span><b>' + fmtRp(x[2]) + '</b></div>' + (kontak ? '<div class="pt-br"><span>Nota ke</span><b style="overflow-wrap:anywhere;text-align:right">' + aman(tulisKontak(kontak)) + '</b></div>' : '') +
+      '<div class="pt-awas' + (kurang || sama ? '' : ' satu') + '">' + (kurang ? '\u26A0 Saldo agen tidak cukup. ' + (owner() ? 'Isi saldo dulu di \u2699\uFE0F.' : 'Minta Owner mengisi saldo dulu.') : sama ? '\u26A0 Nomor dan nominal yang sama sudah ada dan belum dikirim. Pastikan bukan dobel.' : 'Bacakan ke pembeli, terkirim tidak bisa ditarik lagi') + '</div>',
       '<button type="button" class="pt-tb dua" data-a="jual">Ubah</button><button type="button" class="pt-tb" data-a="masuk"' + (kurang ? ' disabled' : '') + '>Benar, masukkan</button>');
   }
   function masuk(){
     var x = terpilih(); if(!x || !sah() || tersedia() < x[1]) return konfirmasi();
     var op = jenis === 'pulsa' ? operator(nomor) : '';
-    keranjangPOS.push({ barcode:'PLS-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase(), nama:(jenis === 'pulsa' ? 'Pulsa ' + op : 'Token Listrik') + ' ' + ribu(x[0]), qty:1, harga:x[2], hpp:x[1], digital:{ jenis:jenis, op:op, no:nomor, nom:x[0] } });
-    nomor = ''; pilih = 0; tutup(); renderKeranjangPOS(); showToast('\u2713 Masuk keranjang');
+    keranjangPOS.push({ barcode:'PLS-' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase(), nama:(jenis === 'pulsa' ? 'Pulsa ' + op : 'Token Listrik') + ' ' + ribu(x[0]), qty:1, harga:x[2], hpp:x[1], digital:{ jenis:jenis, op:op, no:nomor, nom:x[0], kontak:kontak } });
+    nomor = ''; kontak = ''; pilih = 0; tutup(); renderKeranjangPOS(); showToast('\u2713 Masuk keranjang');
   }
 
   function kirim(kode){
     var x = cari(kode); if(!x) return riwayat();
     if(x.k) return selesai(kode);
     var d = x.i.digital, kb = (x.t.metode === 'Tunai' || x.t.metode === 'Split') ? x.t.kembalian || 0 : 0;
-    layar('Kirim sekarang', '<div class="pt-besar"><small>' + aman(x.i.nama) + '</small><b>' + pisah(d.no) + '</b></div><div class="pt-br"><span>Pembayaran</span><b>' + aman(x.t.metode) + ' \u00b7 ' + fmtRp(x.t.total) + ' \u2713</b></div>' + (kb > 0 ? '<div class="pt-br"><span>Kembalian</span><b>' + fmtRp(kb) + '</b></div>' : '') +
-      '<div class="pt-br"><span>Status</span><span class="pt-cap">Belum dikirim</span></div><div class="pt-awas">1. Salin nomornya<br>2. Kirim lewat aplikasi agen<br>3. Kembali ke sini, tekan Sudah Terkirim</div>' +
-      (d.jenis === 'token' ? '<div style="margin-top:10px"><label for="pt-tok">20 angka token dari aplikasi agen</label><input id="pt-tok" inputmode="numeric" autocomplete="off" maxlength="26" placeholder="0000 0000 0000 0000 0000"><div class="pt-ket" id="pt-tket">Ikut tercetak di struk pembeli</div></div>' : ''),
-      '<button type="button" class="pt-tb dua" data-a="salin" data-i="' + kode + '">Salin nomor</button><button type="button" class="pt-tb" data-a="terkirim" data-i="' + kode + '" id="pt-ok">Sudah Terkirim</button>');
-    var k = $('pt-tok'); if(k){ $('pt-ok').disabled = true; k.oninput = function(){ var n = this.value.replace(/\D/g, '').slice(0, 20); this.value = pisah(n); $('pt-ok').disabled = n.length !== 20; $('pt-tket').textContent = n.length && n.length < 20 ? 'Terisi ' + n.length + ' dari 20 angka' : 'Ikut tercetak di struk pembeli'; }; }
+    var tk = d.jenis === 'token';
+    layar('Kirim sekarang', besar(aman(x.i.nama), d.no) + '<div class="pt-br"><span>Pembayaran</span><b>' + aman(x.t.metode) + ' \u00b7 ' + fmtRp(x.t.total) + ' \u2713</b></div>' + (kb > 0 ? '<div class="pt-br"><span>Kembalian</span><b>' + fmtRp(kb) + '</b></div>' : '') +
+      '<div class="pt-awas satu" style="margin-bottom:8px">Salin nomor, kirim di aplikasi agen, ' + (tk ? 'isi token' : 'lalu kembali') + '</div>' +
+      (tk ? '<div class="pt-lb"><label for="pt-tok">Token 20 angka</label><span class="pt-ket" id="pt-tket"></span></div><input id="pt-tok" inputmode="numeric" autocomplete="off" maxlength="26" placeholder="0000 0000 0000 0000 0000">' : '') +
+      isianKontak(kontakDari(x)),
+      '<button type="button" class="pt-tb" data-a="terkirim" data-i="' + kode + '" id="pt-ok">Sudah Terkirim</button><button type="button" class="pt-tb" data-a="terkirimwa" data-i="' + kode + '" id="pt-okwa">Terkirim & Kirim WA</button>');
+    var mc = '', periksa = function(){
+      var n = tk ? $('pt-tok').value.replace(/\D/g, '').length : 20, w = mc === 'wa';
+      if(tk){ $('pt-tket').textContent = n ? (n === 20 ? '\u2713 ' : '') + n + ' dari 20' : 'dari aplikasi agen'; $('pt-tket').className = 'pt-ket' + (n === 20 ? ' ok' : ''); }
+      $('pt-ok').disabled = n !== 20 || mc === 'salah'; $('pt-ok').classList.toggle('dua', w); $('pt-ok').textContent = mc === 'email' ? 'Terkirim & Kirim Email' : 'Sudah Terkirim';
+      $('pt-okwa').style.display = w ? '' : 'none'; $('pt-okwa').disabled = n !== 20;
+    };
+    if(tk) $('pt-tok').oninput = function(){ this.value = pisah(this.value.replace(/\D/g, '').slice(0, 20)); periksa(); };
+    pasangKontak(function(n, m){ mc = m; periksa(); });
   }
-  function tandai(kode){
-    var x = cari(kode); if(!x) return riwayat();
+  function teksNota(x){
+    var d = x.i.digital, k = x.k;
+    return ['*SEMOGA BERKAH*', 'Nota ' + x.i.nama, '', (d.jenis === 'pulsa' ? 'No. HP: ' : 'No. meter: ') + pisah(d.no)].concat(k.token ? ['Token: *' + pisah(k.token) + '*'] : ['Status: terkirim'],
+      ['Harga: ' + fmtRp(x.i.harga * (x.i.qty || 1)), 'Tanggal: ' + formatTanggalID(k.tanggal) + ' ' + k.jam, 'No. transaksi: ' + x.t.id, '', 'Terima kasih.']).join('\n');
+  }
+  function simpanKontak(x, n){ if(x.k.kontak !== n){ x.k.kontak = n; SB.touch(); } }
+  function kirimWa(kode, n){
+    var x = cari(kode); if(!x || !x.k || macam(n) !== 'wa') return; simpanKontak(x, n);
+    window.open('https://wa.me/' + n.replace(/^0/, '62') + '?text=' + encodeURIComponent(teksNota(x)), '_blank', 'noopener');
+  }
+  /* email: menunggu datanya sampai di server, lalu server yang mengirim */
+  function kirimEmail(kode, n){
+    var x = cari(kode); if(!x || !x.k || macam(n) !== 'email' || kirimNota[kode] === 1) return; simpanKontak(x, n); SB.touch();
+    var ulang = 0, akhir = function(gagal){
+      kirimNota[kode] = gagal || 0; var y = cari(kode);
+      if(!gagal && y && y.k){ y.k.email = { ke:n, jam:jam() }; tambahLog('Pulsa', 'Nota ' + y.i.nama + ' ke email', y.t.id); SB.touch(); }
+      if(!statusNota(kode)) showToast(gagal ? '\u26A0 Nota gagal terkirim ke email' : '\u2713 Nota terkirim ke email');
+    }, coba = function(){
+      var y = cari(kode); if(!y || !y.k) return akhir('Data tidak ditemukan');
+      SB.api('/api/nota', { method:'POST', body:{ kirim:y.k._uid, trx:y.t._uid, email:n } }).then(function(r){ if(r.ok) akhir(); else if(r.status === 404 && ulang++ < 6) setTimeout(coba, 1500); else akhir(r.body.error || 'Server tidak menjawab'); }, function(){ akhir('Internet terputus'); });
+    };
+    kirimNota[kode] = 1; statusNota(kode); setTimeout(coba, 500);
+  }
+  function statusNota(kode){
+    var e = $('pt-nota'), x = cari(kode); if(!e || e.dataset.i !== kode || !x || !x.k) return; var s = kirimNota[kode], m = x.k.email;
+    e.className = 'pt-ket' + (s && s !== 1 ? ' salah' : m && s !== 1 ? ' ok' : ''); e.textContent = s === 1 ? 'Mengirim nota ke email\u2026' : s ? '\u26A0 ' + s : m ? '\u2713 Terkirim ke ' + m.ke + ' \u00b7 ' + m.jam : ''; return true;
+  }
+  function tandai(kode, keWa){
+    var x = cari(kode); if(!x) return riwayat(); var n = $('pt-kon') ? rapi($('pt-kon').value) : '', m = macam(n);
     if(!x.k){
       var tok = $('pt-tok') ? $('pt-tok').value.replace(/\D/g, '') : '';
       if(x.i.digital.jenis === 'token' && tok.length !== 20) return;
-      pulsaKirim.push({ kode:kode, trx:x.t.id, tanggal:_todaySim(), jam:jam(), oleh:siapa(), modal:x.i.hpp, token:tok });
+      pulsaKirim.push({ kode:kode, trx:x.t.id, tanggal:_todaySim(), jam:jam(), oleh:siapa(), modal:x.i.hpp, token:tok, kontak:m === 'salah' ? '' : n });
       tambahLog('Pulsa', x.i.nama + ' terkirim', x.t.id + ' \u00b7 ' + x.i.digital.no);
       SB.touch(); segar(); try { renderRiwayatPOS(); } catch(e){}
     }
+    if(keWa) kirimWa(kode, n); else if(m === 'email') kirimEmail(kode, n);
     var lagi = belum().filter(function(b){ return b.t.id === x.t.id; })[0];
     if(lagi){ kirim(lagi.i.barcode); showToast('\u2713 Terkirim. Lanjut yang berikutnya.'); } else selesai(kode);
   }
   function selesai(kode){
     var x = cari(kode); if(!x || !x.k) return riwayat();
-    layar('Terkirim', '<div class="pt-besar"><small>' + aman(x.i.nama) + '</small><b>' + pisah(x.i.digital.no) + '</b></div>' + (x.k.token ? '<div class="pt-besar"><small>Token</small><b style="font-size:19px;letter-spacing:.5px">' + pisah(x.k.token) + '</b></div>' : '') +
-      '<div class="pt-br"><span>Transaksi</span><b>' + aman(x.t.id) + '</b></div><div class="pt-br"><span>Dikirim</span><b>' + formatTanggalID(x.k.tanggal) + ' ' + aman(x.k.jam) + '</b></div><div class="pt-br"><span>Oleh</span><b>' + aman(x.k.oleh) + '</b></div>' +
+    layar('\u2713 Terkirim', besar(aman(x.i.nama), x.i.digital.no) + (x.k.token ? besar('Token', x.k.token, 'tk') : '') +
+      '<div class="pt-br"><span>' + aman(x.t.id) + '</span><b>' + formatTanggalID(x.k.tanggal) + ' ' + aman(x.k.jam) + '</b></div><div class="pt-br" style="margin-bottom:8px"><span>Oleh</span><b>' + aman(x.k.oleh) + '</b></div>' +
+      isianKontak(kontakDari(x)) + '<div class="pt-ket" id="pt-nota" data-i="' + kode + '"></div>' +
       (owner() ? '<button type="button" class="pt-kecil" data-a="batal" data-i="' + kode + '">Batalkan status terkirim</button>' : ''),
-      '<button type="button" class="pt-tb dua" data-a="cetak" data-i="' + kode + '">Cetak Struk</button><button type="button" class="pt-tb" data-a="tutup">Selesai</button>');
+      '<button type="button" class="pt-tb dua" data-a="cetak" data-i="' + kode + '">Cetak Struk</button><button type="button" class="pt-tb" data-a="notawa" data-i="' + kode + '" id="pt-okwa">Kirim Nota</button>');
+    pasangKontak(function(n, m){ var b = $('pt-okwa'); b.disabled = m !== 'wa' && m !== 'email'; b.textContent = m === 'email' ? 'Kirim ke Email' : m === 'wa' ? 'Kirim Nota WA' : 'Kirim Nota'; }); statusNota(kode);
   }
   function riwayat(){
     var L = jualan().filter(function(x){ return !saring || (saring === 'belum') === !x.k; }).reverse(), n = L.length;
@@ -27098,7 +27176,7 @@ window.addEventListener('load', function(){
   g.addEventListener('click', function(e){
     if(e.target === g){ if(!draf) tutup(); return; }
     var b = e.target.closest('button'); if(!b) return; var D = b.dataset;
-    if(D.j){ jenis = D.j; nomor = ''; pilih = 0; return jual(); }
+    if(D.j){ jenis = D.j; nomor = ''; kontak = ''; pilih = 0; return jual(); }
     if(D.h){ jenis = D.h; return atur(); }
     if(D.n){ pilih = +D.n; g.querySelectorAll('.pt-nom').forEach(function(x){ x.classList.toggle('on', x === b); }); return cek(); }
     if(D.s !== undefined){ saring = D.s; return riwayat(); }
@@ -27116,14 +27194,16 @@ window.addEventListener('load', function(){
       case 'samakan': return catatSaldo('samakan');
       case 'tambah': draf[jenis].push([0, 0, 0, 1]); atur(); var l = g.querySelectorAll('.pt-hrg input[data-p$=",0"]'); if(l.length) l[l.length - 1].focus(); return;
       case 'simpan': return simpan();
-      case 'salin': return salin(cari(i), b);
+      case 'salin': return salin(D.no, b);
       case 'terkirim': return tandai(i);
+      case 'terkirimwa': return tandai(i, true);
+      case 'notawa': var kt = rapi($('pt-kon').value); return macam(kt) === 'email' ? kirimEmail(i, kt) : kirimWa(i, kt);
       case 'cetak': var x = cari(i); tutup(); if(x) cetakStrukPOS(x.t.id); return;
       case 'batal': return bukaConfirmModal('Batalkan status terkirim? Transaksi ini kembali ke Belum dikirim dan modalnya kembali ke saldo agen.', function(){ if(!owner()) return; pulsaKirim = pulsaKirim.filter(function(k){ return k.kode !== i; }); tambahLog('Pulsa', 'Status terkirim dibatalkan', i); SB.touch(); try { renderRiwayatPOS(); } catch(e){} kirim(i); segar(); }, { title:'Batalkan Terkirim', label:'Ya, Batalkan' });
     }
   });
-  function salin(x, b){
-    if(!x) return; var n = x.i.digital.no, ok = function(){ b.textContent = '\u2713 Disalin'; };
+  function salin(n, b){
+    if(!n) return; var ok = function(){ b.innerHTML = IK_OK; b.classList.add('ok'); setTimeout(function(){ b.innerHTML = IK_SALIN; b.classList.remove('ok'); }, 1800); };
     var cara2 = function(){ var t = document.createElement('textarea'); t.value = n; t.style.cssText = 'position:fixed;opacity:0'; g.appendChild(t); t.select(); try { document.execCommand('copy') ? ok() : showToast('Salin manual: ' + n); } catch(e){ showToast('Salin manual: ' + n); } t.remove(); };
     if(navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(n).then(ok, cara2); else cara2();
   }
@@ -27196,7 +27276,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-134423', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-135254', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); disentuh = true; }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
