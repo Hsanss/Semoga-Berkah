@@ -272,7 +272,7 @@ async function simpan(env, ctx, u, body) {
     throw e;
   }
   kabari(env, ctx);
-  if (!owner) ppobBaru(env, ctx, u, pakai);
+  ppobBaru(env, ctx, u, pakai);
   return balas(200, { ok: true, vers });
 }
 
@@ -488,7 +488,7 @@ async function kirimPush(env, hp, pesan) {
   return r.ok;
 }
 const HP_OWNER = `SELECT p.endpoint, p.p256dh, p.auth FROM push p JOIN sesi s ON s.token = p.sesi JOIN users u ON u.username = s.username WHERE u.role = 'Owner' AND u.status = 'Aktif' AND s.habis > ?`;
-/* tiap transaksi PPOB baru dari kasir atau admin */
+/* tiap transaksi PPOB baru, dari akun mana pun */
 function ppobBaru(env, ctx, u, pakai) {
   const pesan = [];
   for (const o of pakai) {
