@@ -3,9 +3,9 @@
 const SIMPANAN = 'semoga-berkah-2', RUMAH = self.registration.scope;
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.delete('semoga-berkah-1').then(() => self.clients.claim())));
-/* Pembaca tulisan kemasan (js/ocr): cukup diunduh sekali, sesudah itu dari simpanan HP */
+/* Pembaca tulisan kemasan (js/ocr) dan pengenal wajah (js/wajah): cukup diunduh sekali, sesudah itu dari simpanan HP */
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || !e.request.url.startsWith(RUMAH + 'js/ocr/')) return;
+  if (e.request.method !== 'GET' || !['js/ocr/', 'js/wajah/'].some(x => e.request.url.startsWith(RUMAH + x))) return;
   e.respondWith((async () => {
     const c = await caches.open('semoga-berkah-ocr-7'), ada = await c.match(e.request.url);
     if (ada) return ada;
