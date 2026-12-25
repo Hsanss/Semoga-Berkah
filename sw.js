@@ -1,8 +1,8 @@
-/* Semoga Berkah: selalu ambil versi terbaru dari internet.
-   Salinan terakhir hanya dipakai kalau HP sedang tidak ada sinyal. Data transaksi tidak pernah disimpan di sini. */
-const SIMPANAN = 'semoga-berkah-1', RUMAH = self.registration.scope;
+/* Semoga Berkah: aplikasi langsung tampil dari simpanan HP, versi terbaru diambil di belakang layar.
+   Yang disimpan hanya halaman aplikasinya. Data transaksi tidak pernah disimpan di sini. */
+const SIMPANAN = 'semoga-berkah-2', RUMAH = self.registration.scope;
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => e.waitUntil(caches.delete('semoga-berkah-1').then(() => self.clients.claim())));
 /* Pembaca tulisan kemasan (js/ocr): cukup diunduh sekali, sesudah itu dari simpanan HP */
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || !e.request.url.startsWith(RUMAH + 'js/ocr/')) return;
@@ -15,15 +15,20 @@ self.addEventListener('fetch', e => {
   })());
 });
 self.addEventListener('fetch', e => {
-  if (e.request.mode !== 'navigate' || e.request.url.split(/[?#]/)[0] !== RUMAH) return;
+  const u = e.request.url;
+  if (e.request.mode !== 'navigate' || u.split(/[?#]/)[0] !== RUMAH) return;
+  const baru = (async () => {
+    const r = await fetch(RUMAH, { cache: 'no-cache' });   // tanya GitHub, jangan percaya salinan browser
+    if (r.ok) { const salinan = r.clone(); await caches.open(SIMPANAN).then(c => c.put(RUMAH, salinan)).catch(() => {}); }
+    return r;
+  })();
+  e.waitUntil(baru.catch(() => {}));
   e.respondWith((async () => {
-    try {
-      const r = await fetch(RUMAH, { cache: 'no-cache' });   // selalu tanya GitHub, jangan pakai salinan browser
-      if (r.ok) { const salinan = r.clone(); e.waitUntil(caches.open(SIMPANAN).then(c => c.put(RUMAH, salinan)).catch(() => {})); }
-      return r;
-    } catch (err) {
-      const lama = await caches.match(RUMAH);
-      if (lama) return lama;
+    const lama = /[?&]v=/.test(u) ? null : await caches.open(SIMPANAN).then(c => c.match(RUMAH)).catch(() => null);
+    if (lama) return lama;
+    try { return await baru; } catch (err) {
+      const ada = await caches.match(RUMAH);
+      if (ada) return ada;
       throw err;
     }
   })());
