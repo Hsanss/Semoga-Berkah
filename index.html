@@ -14992,7 +14992,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     var P=window.WajahAbsen, v=document.getElementById('ab-video'), gagal=false, hilang=0, w;
     var baru=function(){ var a=P.milik(currentUser.username); w=cam.wj={acuan:a&&a.ciri&&a.ciri.length?a:null, menunggu:!!a&&a.status==='menunggu', cocok:0, beda:0, hasil:null, jarak:null, arah:Math.random()<.5?1:-1, gerak:false, tanpaGerak:false, lolos:false, mulai:0}; };
     var kabar=function(ok,teks){ cam.siap.wajah=ok; cam.teksWajah=teks; cam.errWajah=ok===false?teks:''; nilaiUlang(); };
-    baru(); try{ await P.siapkan(); }catch(e){ gagal=true; }
+    baru(); try{ await Promise.race([P.siapkan(), new Promise(function(_,batal){ setTimeout(batal,40000); })]); }catch(e){ gagal=true; }   /* HP/sinyal lambat: absen tetap bisa, ditandai */
     while(cam.stream===aliran){
       var r; try{ r=gagal?P.terang(v):await P.lihat(v,!w.acuan?0:w.hasil==='cocok'?.17:.5); }catch(e){ gagal=true; continue; }
       if(cam.stream!==aliran) return;
@@ -27109,7 +27109,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-115640', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-120259', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); disentuh = true; }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
