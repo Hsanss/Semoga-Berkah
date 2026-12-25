@@ -281,7 +281,15 @@ async function simpan(env, ctx, u, body) {
 /* ---------- foto di Google Drive ----------
    Foto absen dan bukti bayar dikirim ke folder Drive lewat skrip pengirim email Owner; di data hanya tersisa "drive:<id>".
    Kalau Drive gagal, fotonya tetap tersimpan di database, jadi tidak ada yang hilang. */
-const FOTO_DRIVE = { absensi: [['masuk', 'foto'], ['pulang', 'foto']], semuaTransaksiPOS: [['bukti']] };
+const BUKTI = [['bukti']];
+const FOTO_DRIVE = { absensi: [['masuk', 'foto'], ['pulang', 'foto']], semuaTransaksiPOS: BUKTI, semuaTransaksiGiling: BUKTI, sekamHalusLog: BUKTI, sekamKasarLog: BUKTI, berasLog: BUKTI,
+  semuaPengeluaran: BUKTI, riwayatPembayaran: BUKTI, panenLog: [['jual', 'bukti']], riwayatPembelian: [['pembayaran', 'bukti']] };
+/* semua [objek, nama, bagian] yang ditunjuk jalur; daftar (misalnya cicilan) ditelusuri satu per satu */
+function tempatFoto(d, k) {
+  let isi = [d];
+  for (const n of k.slice(0, -1)) isi = isi.flatMap(x => x && x[n] ? [].concat(x[n]) : []);
+  return isi.filter(Boolean).map((x, i) => [x, k[k.length - 1], k.length > 1 ? k[0] + (i ? ' ' + (i + 1) : '') : '']);
+}
 async function skrip(env, isi) {
   const kirim = ((await bacaKV(env, 'gajiSetelan')) || {}).kirim;
   if (!emailSiap(kirim)) return null;
@@ -301,12 +309,12 @@ async function pindahFoto(env, ctx, pakai) {
     const data = r.deleted ? '' : r.data || '';
     if (data.includes('"data:image/')) {
       const d = JSON.parse(data), baru = [];
-      for (const k of jalur) {
-        const induk = k.length > 1 ? d[k[0]] : d, nama = k[k.length - 1], v = induk && induk[nama];
+      for (const [induk, nama, bagian] of jalur.flatMap(k => tempatFoto(d, k))) {
+        const v = induk[nama];
         const m = typeof v === 'string' && /^data:(image\/(?:jpeg|webp|png));base64,([A-Za-z0-9+/=]+)$/.exec(v);
         if (!m || jatah <= 0) continue;
         jatah--;
-        const j = await skrip(env, { jenis: 'simpan', mime: m[1], data: m[2], nama: (o.coll === 'absensi' ? 'absen ' : 'bukti ') + o.uid + (k.length > 1 ? ' ' + k[0] : '') + '.' + m[1].split('/')[1] });
+        const j = await skrip(env, { jenis: 'simpan', mime: m[1], data: m[2], nama: (o.coll === 'absensi' ? 'absen ' : 'bukti ') + o.uid + (bagian ? ' ' + bagian : '') + '.' + m[1].split('/')[1] });
         if (!j || !j.id) continue;
         induk[nama] = 'drive:' + j.id; baru.push(j.id);
       }
