@@ -336,8 +336,10 @@ async function kirimNota(env, u, req) {
   await batasi(env, 'nota:' + u.username, 40, JAM);
   await batasi(env, 'nota-hari', 80, HARI);   // sisanya untuk kode password dan slip gaji
   const pisah = n => String(n || '').replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 '), rp = n => 'Rp ' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+$)/g, '.');
+  const tagihan = i.digital.jenis === 'tagihan', total = i.subtotal || i.harga * (i.qty || 1);
   const isi = { kunci: kirim.kunci, jenis: 'nota', email, judul: String(i.nama || 'Pulsa'), token: pisah(k.token), baris: [
-    [i.digital.jenis === 'pulsa' ? 'Nomor HP' : 'Nomor meter', pisah(i.digital.no)], ['Harga', rp(i.subtotal || i.harga * (i.qty || 1))],
+    [i.digital.jenis === 'pulsa' ? 'Nomor HP' : tagihan ? 'ID pelanggan' : 'Nomor meter', pisah(i.digital.no)],
+    ...(tagihan ? [['Status', 'LUNAS'], ['Tagihan', rp(i.digital.nom)], ['Biaya admin', rp(total - i.digital.nom)]] : []), [tagihan ? 'Total' : 'Harga', rp(total)],
     ['Tanggal', String(k.tanggal || '').split('-').reverse().join('-') + ' ' + String(k.jam || '')], ['No. transaksi', String(t.id)]] };
   const j = await fetch(kirim.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(isi) }).then(r => r.json()).catch(() => null);
   if (!j || !j.ok) { console.error('Email nota gagal:', (j && j.error) || 'tidak dijawab'); throw new Tolak(502, 'Pengirim email menolak. Coba lagi.'); }
