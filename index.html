@@ -2445,6 +2445,31 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
 </head>
 <body>
 
+<!-- ===== LAYAR TUNGGU: menutupi aplikasi sampai tampilannya selesai disusun ===== -->
+<div id="sb-tunggu" role="status"><i></i><b>Menghubungkan ke server…</b><small>Mohon ditunggu</small></div>
+<style>
+#sb-tunggu{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#0f2a22;color:#fff;text-align:center;font-size:14px;transition:opacity .25s;}
+#sb-tunggu i{width:34px;height:34px;margin-bottom:8px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#34c795;animation:sb-putar .8s linear infinite;}
+#sb-tunggu small{font-size:12px;opacity:.7;}
+#sb-tunggu.pergi{opacity:0;pointer-events:none;}
+@keyframes sb-putar{to{transform:rotate(360deg);}}
+@media print{#sb-tunggu{display:none!important;}}
+</style>
+<script>
+(function(){
+  var el = document.getElementById('sb-tunggu'), tersusun = 0, jam, jaga;
+  document.addEventListener('DOMContentLoaded', function(){ tersusun = Date.now() + 1300; });   /* tata letak HP disusun sekitar 1 detik setelah halaman termuat */
+  function sembunyi(){ clearTimeout(jam); clearTimeout(jaga); el.classList.add('pergi'); jam = setTimeout(function(){ el.style.display = 'none'; }, 260); }
+  function tampil(){ clearTimeout(jam); clearTimeout(jaga); el.style.display = ''; el.classList.remove('pergi'); jaga = setTimeout(sembunyi, 25000); }
+  window.sbTunggu = { tampil: tampil, selesai: function(langsung){
+    if(langsung){ sembunyi(); return; }
+    var cek = function(){ if(!tersusun || Date.now() < tersusun){ jam = setTimeout(cek, 100); return; } sembunyi(); };
+    clearTimeout(jam); jam = setTimeout(cek, 500);
+  } };
+  tampil();
+})();
+</script>
+
 <!-- ===== LAYAR LOGIN ===== -->
 <div id="login-screen">
   <button class="login-theme-toggle" onclick="toggleTheme()" id="login-theme-btn" title="Ganti mode tampilan">🌙</button>
@@ -14642,6 +14667,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
     function tampilForm(which){
       const set = (id, on)=>{ const el = document.getElementById(id); if(el) el.style.display = on ? '' : 'none'; };
       set('login-loading', which === 'loading'); set('setup-box', which === 'setup'); set('login-form-box', which === 'login');
+      if(which !== 'loading') window.sbTunggu.selesai(true);
     }
     async function start(){
       tampilForm('loading');
@@ -14662,13 +14688,15 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
           }
         } catch(e){}
       } catch(e){
+        window.sbTunggu.selesai(true);
         const el = document.getElementById('login-loading');
         if(el){ el.style.display=''; el.innerHTML = 'Tidak bisa terhubung ke server. <a href="#" onclick="location.reload();return false;">Coba lagi</a>'; }
       }
     }
     async function masukSebagai(user, otomatis){
       currentUser = { username:user.username, nama:user.nama || user.username, role:user.role };
-      await pullAll(true);
+      window.sbTunggu.tampil();
+      try { await pullAll(true); } catch(e){ window.sbTunggu.selesai(true); throw e; }
       try { terapkanJadwalHarga(); } catch(e){ console.error(e); }
       if(user.role === 'Owner'){ try { await muatUser(); } catch(e){} }
       renderSemua();
@@ -14679,6 +14707,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
       setT('app-user-name', currentUser.nama);
       setT('app-user-role', currentUser.role + ' · @' + currentUser.username);
       setT('app-user-avatar', currentUser.nama.charAt(0).toUpperCase());
+      window.sbTunggu.selesai();
       applyUserAccess();
       mulaiSinkron();
       if(!otomatis) tambahLog('Login', 'Login: ' + user.username + ' (' + user.role + ')', '');
@@ -27411,7 +27440,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-144824', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
+  var VERSI = '20261225-145355', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); disentuh = true; }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
