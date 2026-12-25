@@ -27,7 +27,7 @@ const TULIS_COLL = {
   berasLog: ['beras', 'riwayathasil', 'prosespanen', 'giling', 'riwayat', 'piutang'],
   panenLog: ['panen', 'prosespanen'], nimbangLog: ['nimbang', 'panen'], musimTanam: ['musim', 'panen', 'prosespanen'],
   fotoBarang: ['masterbarang'], absensi: ['absen', 'rekapabsen'], alatKerja: ['traktor'], alatKas: ['traktor'],
-  berkasAkun: ['OWNER'], perangkatAkun: ['*'], pulsaKirim: ['pos', 'riwayatpos'], saldoPulsa: ['OWNER'], jadwalHarga: ['harga'], logAktivitas: ['*']
+  berkasAkun: ['OWNER'], wajahAkun: ['*'], perangkatAkun: ['*'], pulsaKirim: ['pos', 'riwayatpos'], saldoPulsa: ['OWNER'], jadwalHarga: ['harga'], logAktivitas: ['*']
 };
 const TULIS_KV = {
   permissionMatrix: ['OWNER'], aksesAkun: ['OWNER'], profilAkun: ['OWNER'], keamanan: ['OWNER'],
@@ -45,9 +45,9 @@ const TULIS_KV = {
   dataKedaluwarsa: ['masterbarang', 'pembelian'], daftarBelanja: ['pembelian']
 };
 /* catatan yang hanya boleh dihapus Owner */
-const HAPUS_OWNER = new Set(['semuaTransaksiPOS', 'semuaTransaksiGiling', 'riwayatPembayaran', 'riwayatPembelian', 'riwayatShift', 'riwayatOpname', 'absensi', 'pulsaKirim']);
+const HAPUS_OWNER = new Set(['semuaTransaksiPOS', 'semuaTransaksiGiling', 'riwayatPembayaran', 'riwayatPembelian', 'riwayatShift', 'riwayatOpname', 'absensi', 'pulsaKirim', 'wajahAkun']);
 /* catatan milik satu akun: selain Owner hanya boleh menulis miliknya sendiri */
-const MILIK_SENDIRI = { absensi: 'username', perangkatAkun: 'username', logAktivitas: 'uname' };
+const MILIK_SENDIRI = { absensi: 'username', perangkatAkun: 'username', wajahAkun: 'username', logAktivitas: 'uname' };
 
 const SEMUA = ['dashboard', 'giling', 'riwayat', 'piutang', 'sekamhalus', 'sekamkasar', 'beras', 'riwayathasil', 'bagihasil', 'pos', 'riwayatpos',
   'riwayatshift', 'masterbarang', 'opname', 'supplier', 'pembelian', 'utangsupplier', 'panen', 'prosespanen', 'nimbang', 'musim', 'traktor', 'absen', 'pengeluaran'];
@@ -173,11 +173,11 @@ async function pemeriksaIzin(env, u) {
 function saring(u, r) {
   if (u.role === 'Owner') return r;
   if (r.coll === 'berkasAkun') return null;
-  if ((r.coll === 'perangkatAkun' || r.coll === 'logAktivitas') && !r.deleted && r.milik !== u.username) return null;
+  if ((r.coll === 'perangkatAkun' || r.coll === 'wajahAkun' || r.coll === 'logAktivitas') && !r.deleted && r.milik !== u.username) return null;
   if (r.deleted || !r.data) return r;
   const ubah = f => { const d = JSON.parse(r.data); f(d); return Object.assign({}, r, { data: JSON.stringify(d) }); };
   if (r.coll === 'absensi' && r.milik !== u.username) {
-    return ubah(d => ['masuk', 'pulang'].forEach(k => { if (d[k]) ['foto', 'lat', 'lng', 'akurasi', 'hash', 'tanda', 'berat'].forEach(f => { if (f in d[k]) d[k][f] = Array.isArray(d[k][f]) ? [] : typeof d[k][f] === 'number' ? null : ''; }); }));
+    return ubah(d => ['masuk', 'pulang'].forEach(k => { if (d[k]) ['foto', 'lat', 'lng', 'akurasi', 'hash', 'tanda', 'berat', 'wajah'].forEach(f => { if (f in d[k]) d[k][f] = Array.isArray(d[k][f]) ? [] : typeof d[k][f] === 'number' ? null : ''; }); }));
   }
   if (r.coll === '_kv') {
     if (r.uid === 'gajiSetelan') return ubah(d => {   // hanya jenis skema (untuk bagi hasil), tanpa nominal, kasbon, dan kunci email
@@ -235,6 +235,7 @@ async function simpan(env, ctx, u, body) {
       const f = MILIK_SENDIRI[o.coll] || (o.coll === 'berkasAkun' ? 'username' : '');
       if (f) milik = String(o.data[f] || '');
       if (!owner && MILIK_SENDIRI[o.coll] && milik !== u.username) throw new Tolak(403, 'Hanya boleh mengubah catatan milik sendiri.');
+      if (!owner && o.coll === 'wajahAkun' && o.data.status !== 'menunggu') throw new Tolak(403, 'Wajah harus disetujui Owner.');
     }
     pakai.push({ coll: o.coll, uid: o.uid, base, del: o.del ? 1 : 0, milik, data, kunci });
   }
