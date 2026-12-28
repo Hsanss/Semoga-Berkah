@@ -65,14 +65,22 @@ const TABEL = [
   `INSERT OR IGNORE INTO meta (k, v) VALUES ('seq', 0)`,
   `CREATE TABLE IF NOT EXISTS jaga (x INTEGER NOT NULL CHECK (x = 1))`,
   `CREATE TABLE IF NOT EXISTS berkas (id TEXT PRIMARY KEY, coll TEXT NOT NULL, uid TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS berkas_item ON berkas (coll, uid)`,
+  `CREATE TABLE IF NOT EXISTS sampah (id TEXT PRIMARY KEY)`,
+  `INSERT OR IGNORE INTO sampah (id) SELECT b.id FROM berkas b JOIN items i ON i.coll = b.coll AND i.uid = b.uid WHERE i.deleted = 1 OR instr(i.data, 'drive:' || b.id) = 0`,   // sisa sebelum ada antrean
   `CREATE TABLE IF NOT EXISTS kode (email TEXT PRIMARY KEY, sidik TEXT NOT NULL, habis INTEGER NOT NULL, dikirim INTEGER NOT NULL, coba INTEGER NOT NULL DEFAULT 0)`,
   `CREATE TABLE IF NOT EXISTS percobaan (kunci TEXT PRIMARY KEY, n INTEGER NOT NULL, sampai INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS push_kunci (id INTEGER PRIMARY KEY CHECK (id = 1), publik TEXT NOT NULL, rahasia TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS push (endpoint TEXT PRIMARY KEY, sesi TEXT NOT NULL, p256dh TEXT NOT NULL, auth TEXT NOT NULL)`
 ];
+const SKEMA = 2;   // naikkan setiap kali TABEL berubah
 let tabelSiap = null;
 function siapkanTabel(env) {
-  if (!tabelSiap) tabelSiap = env.DB.batch(TABEL.map(q => env.DB.prepare(q))).catch(e => { tabelSiap = null; throw e; });
+  if (!tabelSiap) tabelSiap = (async () => {
+    const r = await env.DB.prepare(`SELECT v FROM meta WHERE k = 'skema'`).first().catch(() => null);   // tabel belum ada
+    if (r && r.v === SKEMA) return;
+    await env.DB.batch([...TABEL, `INSERT OR REPLACE INTO meta (k, v) VALUES ('skema', ${SKEMA})`].map(q => env.DB.prepare(q)));
+  })().catch(e => { tabelSiap = null; throw e; });
   return tabelSiap;
 }
 const satu = (env, sql, ...v) => env.DB.prepare(sql).bind(...v).first();
@@ -161,7 +169,9 @@ const bacaKV = async (env, uid) => {
 };
 async function pemeriksaIzin(env, u) {
   if (u.role === 'Owner') return () => true;
-  const [matriks, akses] = [await bacaKV(env, 'permissionMatrix'), await bacaKV(env, 'aksesAkun')];
+  const kv = {};
+  for (const r of await semua(env, `SELECT uid, data FROM items WHERE coll = '_kv' AND uid IN ('permissionMatrix', 'aksesAkun') AND deleted = 0`)) { try { kv[r.uid] = JSON.parse(r.data).v; } catch (e) { /* pakai bawaan */ } }
+  const matriks = kv.permissionMatrix, akses = kv.aksesAkun;
   const izin = (matriks && matriks[u.role]) || IZIN_AWAL[u.role] || {};
   const khusus = (akses && akses[u.username]) || {};
   const boleh = k => {
@@ -196,9 +206,12 @@ const teksBaris = r => `{"coll":${JSON.stringify(r.coll)},"uid":${JSON.stringify
 async function ambil(env, u, url) {
   const sejak = Math.max(0, parseInt(url.searchParams.get('since') || '0', 10) || 0);
   const batas = Math.min(1000, Math.max(1, parseInt(url.searchParams.get('limit') || '1000', 10) || 1000));
-  const maks = (await satu(env, `SELECT v FROM meta WHERE k = 'seq'`)).v;
+  const [meta, daftar] = await env.DB.batch([   // sekali jalan ke database
+    perintah(env, `SELECT v FROM meta WHERE k = 'seq'`),
+    perintah(env, 'SELECT seq, length(data) AS n FROM items WHERE seq > ? ORDER BY seq LIMIT ?', sejak, batas)
+  ]);
+  const maks = meta.results[0].v, ukuran = daftar.results;
   if (sejak >= maks) return balas(200, `{"ok":true,"items":[],"maxSeq":${maks},"lastSeq":${sejak},"more":false}`);
-  const ukuran = await semua(env, 'SELECT seq, length(data) AS n FROM items WHERE seq > ? ORDER BY seq LIMIT ?', sejak, batas);
   if (!ukuran.length) return balas(200, `{"ok":true,"items":[],"maxSeq":${maks},"lastSeq":${maks},"more":false}`);
   let total = 0, akhir = ukuran[0].seq, n = 0;
   for (const x of ukuran) { total += x.n || 0; if (n && total > MAKS_HALAMAN) break; akhir = x.seq; n++; }
@@ -208,7 +221,8 @@ async function ambil(env, u, url) {
   return balas(200, `{"ok":true,"items":[${isi}],"maxSeq":${maks},"lastSeq":${lagi ? akhir : Math.max(akhir, maks)},"more":${lagi}}`);
 }
 
-const SQL_ADA = `SELECT i.coll, i.uid, i.ver, i.seq, i.deleted, i.milik FROM json_each(?1) j JOIN items i ON i.coll = json_extract(j.value, '$[0]') AND i.uid = json_extract(j.value, '$[1]')`;
+const SQL_ADA = `SELECT i.coll, i.uid, i.ver, i.seq, i.deleted, i.milik FROM json_each(?1) j CROSS JOIN items i ON i.coll = json_extract(j.value, '$[0]') AND i.uid = json_extract(j.value, '$[1]')`;
+const SQL_ISI = SQL_ADA.replace('i.milik FROM', 'i.milik, i.data FROM');
 const SQL_JAGA = `INSERT INTO jaga (x) SELECT 0 WHERE EXISTS (SELECT 1 FROM json_each(?1) j LEFT JOIN items i ON i.coll = json_extract(j.value, '$[0]') AND i.uid = json_extract(j.value, '$[1]') WHERE COALESCE(i.ver, 0) <> json_extract(j.value, '$[2]'))`;
 const SQL_TULIS = `INSERT INTO items (coll, uid, ver, seq, deleted, milik, data) VALUES (?1, ?2, 1, (SELECT v FROM meta WHERE k = 'seq') - ?3, ?4, ?5, ?6)
   ON CONFLICT (coll, uid) DO UPDATE SET ver = items.ver + 1, seq = excluded.seq, deleted = excluded.deleted, milik = excluded.milik, data = excluded.data`;
@@ -253,20 +267,23 @@ async function simpan(env, ctx, u, body) {
       if (r && MILIK_SENDIRI[o.coll] && !r.deleted && r.milik !== u.username) throw new Tolak(403, 'Hanya boleh mengubah catatan milik sendiri.');
     }
     const beda = pakai.filter(o => ((ada.get(o.kunci) || {}).ver || 0) !== o.base), isi = [];
+    const penuh = new Map((beda.length ? await semua(env, SQL_ISI, JSON.stringify(beda.map(o => [o.coll, o.uid]))) : []).map(r => [r.coll + '|' + r.uid, r]));
     for (const o of beda) {
-      const r = await satu(env, 'SELECT coll, uid, ver, seq, deleted, milik, data FROM items WHERE coll = ? AND uid = ?', o.coll, o.uid);
+      const r = penuh.get(o.kunci);
       isi.push(teksBaris((r && saring(u, r)) || { coll: o.coll, uid: o.uid, ver: 0, seq: 0, deleted: 1 }));
     }
     return isi.length ? balas(409, `{"ok":false,"conflict":true,"conflicts":[${isi.join(',')}]}`) : null;
   };
-  const c = await bentrok(); if (c) return c;
+  // versi sudah dijaga di dalam transaksi; diperiksa lebih dulu hanya kalau kepemilikan catatan lama perlu dipastikan
+  if (!owner && pakai.some(o => o.base && MILIK_SENDIRI[o.coll])) { const c = await bentrok(); if (c) return c; }
   const n = pakai.length;
   try {
     // satu transaksi: bila ada yang mendahului, "jaga" menggagalkan semuanya
     await env.DB.batch([
       perintah(env, SQL_JAGA, daftar),
       perintah(env, `UPDATE meta SET v = v + ? WHERE k = 'seq'`, n),
-      ...pakai.map((o, i) => perintah(env, SQL_TULIS, o.coll, o.uid, n - 1 - i, o.del, o.milik, o.data))
+      ...pakai.map((o, i) => perintah(env, SQL_TULIS, o.coll, o.uid, n - 1 - i, o.del, o.milik, o.data)),
+      ...(pakai.some(o => o.base && FOTO_DRIVE[o.coll]) ? [perintah(env, SQL_TANDAI, daftar)] : [])
     ]);
   } catch (e) {
     if (/CHECK constraint/i.test(String(e && e.message))) { const c2 = await bentrok(); if (c2) return c2; }
@@ -274,7 +291,7 @@ async function simpan(env, ctx, u, body) {
   }
   kabari(env, ctx);
   ppobBaru(env, ctx, u, pakai);
-  if (pakai.length) ctx.waitUntil(pindahFoto(env, ctx, pakai).catch(e => console.error('Foto ke Drive gagal:', e && e.message)));
+  if (pakai.some(o => FOTO_DRIVE[o.coll])) ctx.waitUntil(pindahFoto(env, ctx, pakai).catch(e => console.error('Foto ke Drive gagal:', e && e.message)));
   return balas(200, { ok: true, vers });
 }
 
@@ -290,60 +307,55 @@ function tempatFoto(d, k) {
   for (const n of k.slice(0, -1)) isi = isi.flatMap(x => x && x[n] ? [].concat(x[n]) : []);
   return isi.filter(Boolean).map((x, i) => [x, k[k.length - 1], k.length > 1 ? k[0] + (i ? ' ' + (i + 1) : '') : '']);
 }
-async function skrip(env, isi) {
-  const kirim = ((await bacaKV(env, 'gajiSetelan')) || {}).kirim;
+const bacaKirim = async env => ((await bacaKV(env, 'gajiSetelan')) || {}).kirim;
+async function skrip(kirim, isi) {
   if (!emailSiap(kirim)) return null;
   const j = await fetch(kirim.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ kunci: kirim.kunci }, isi)) }).then(r => r.json()).catch(() => null);
   if (!j || !j.ok) console.error('Drive:', isi.jenis, (j && j.error) || 'tidak dijawab');
   return j && j.ok ? j : null;
 }
-async function buangFoto(env, id) {
-  if (await skrip(env, { jenis: 'buang', id })) await perintah(env, 'DELETE FROM berkas WHERE id = ?', id).run();
+async function buangFoto(env, kirim, id) {
+  if (await skrip(kirim, { jenis: 'buang', id })) await env.DB.batch([perintah(env, 'DELETE FROM berkas WHERE id = ?', id), perintah(env, 'DELETE FROM sampah WHERE id = ?', id)]);
 }
 async function pindahFoto(env, ctx, pakai) {
-  let jatah = 12, cek = 15;   // batas panggilan keluar dan baca database per permintaan
-  for (const o of pakai) {
-    const jalur = FOTO_DRIVE[o.coll]; if (!jalur || jatah <= 0 || cek-- <= 0) continue;
-    const r = await satu(env, 'SELECT ver, deleted, milik, data FROM items WHERE coll = ? AND uid = ?', o.coll, o.uid);
-    if (!r) continue;
-    const data = r.deleted ? '' : r.data || '';
-    if (data.includes('"data:image/')) {
-      const d = JSON.parse(data), baru = [];
-      for (const [induk, nama, bagian] of jalur.flatMap(k => tempatFoto(d, k))) {
-        const v = induk[nama];
-        const m = typeof v === 'string' && /^data:(image\/(?:jpeg|webp|png));base64,([A-Za-z0-9+/=]+)$/.exec(v);
-        if (!m || jatah <= 0) continue;
-        jatah--;
-        const j = await skrip(env, { jenis: 'simpan', mime: m[1], data: m[2], nama: (o.coll === 'absensi' ? 'absen ' : 'bukti ') + o.uid + (bagian ? ' ' + bagian : '') + '.' + m[1].split('/')[1] });
-        if (!j || !j.id) continue;
-        induk[nama] = 'drive:' + j.id; baru.push(j.id);
-      }
-      if (baru.length) {
-        const isi = JSON.stringify(d);
-        const catat = id => perintah(env, 'INSERT OR REPLACE INTO berkas (id, coll, uid) VALUES (?, ?, ?)', id, o.coll, o.uid);
-        try {   // hanya ditulis kalau catatannya belum berubah selagi foto diunggah
-          await env.DB.batch([
-            perintah(env, SQL_JAGA, JSON.stringify([[o.coll, o.uid, r.ver]])),
-            perintah(env, `UPDATE meta SET v = v + 1 WHERE k = 'seq'`),
-            perintah(env, SQL_TULIS, o.coll, o.uid, 0, 0, r.milik, isi),
-            ...baru.map(catat)
-          ]);
-          kabari(env, ctx);
-        } catch (e) {
-          for (const id of baru) { await catat(id).run(); await buangFoto(env, id); }
-          continue;
-        }
-      }
+  const foto = pakai.filter(o => FOTO_DRIVE[o.coll] && o.data && o.data.includes('"data:image/'));
+  const buang = await semua(env, SQL_BUANG, 12);
+  if (!foto.length && !buang.length) return;
+  const kirim = await bacaKirim(env); if (!emailSiap(kirim)) return;
+  let jatah = 12;   // batas panggilan keluar per permintaan
+  for (const o of foto) {   // isi dan versinya baru saja ditulis, jadi tidak perlu dibaca ulang
+    const d = JSON.parse(o.data), baru = [];
+    for (const [induk, nama, bagian] of FOTO_DRIVE[o.coll].flatMap(k => tempatFoto(d, k))) {
+      const v = induk[nama];
+      const m = typeof v === 'string' && /^data:(image\/(?:jpeg|webp|png));base64,([A-Za-z0-9+/=]+)$/.exec(v);
+      if (!m || jatah <= 0) continue;
+      jatah--;
+      const j = await skrip(kirim, { jenis: 'simpan', mime: m[1], data: m[2], nama: (o.coll === 'absensi' ? 'absen ' : 'bukti ') + o.uid + (bagian ? ' ' + bagian : '') + '.' + m[1].split('/')[1] });
+      if (!j || !j.id) continue;
+      induk[nama] = 'drive:' + j.id; baru.push(j.id);
+    }
+    if (!baru.length) continue;
+    const catat = id => perintah(env, 'INSERT OR REPLACE INTO berkas (id, coll, uid) VALUES (?, ?, ?)', id, o.coll, o.uid);
+    try {   // hanya ditulis kalau catatannya belum berubah selagi foto diunggah
+      await env.DB.batch([
+        perintah(env, SQL_JAGA, JSON.stringify([[o.coll, o.uid, o.base + 1]])),
+        perintah(env, `UPDATE meta SET v = v + 1 WHERE k = 'seq'`),
+        perintah(env, SQL_TULIS, o.coll, o.uid, 0, 0, o.milik, JSON.stringify(d)),
+        ...baru.map(catat)
+      ]);
+      kabari(env, ctx);
+    } catch (e) {
+      await env.DB.batch(baru.flatMap(id => [catat(id), perintah(env, 'INSERT OR IGNORE INTO sampah (id) VALUES (?)', id)]));
     }
   }
-  // Foto yang sudah dihapus di aplikasi ikut dipindah ke Sampah Drive. Yang belum kebagian jatah
-  // (misalnya hapus banyak sekaligus) atau gagal, dilanjutkan pada penyimpanan data berikutnya.
-  if (jatah > 0) {
-    for (const x of await semua(env, SQL_FOTO_SISA, jatah)) await buangFoto(env, x.id);
-  }
+  // Foto yang sudah dihapus di aplikasi dipindah ke Sampah Drive. Yang belum kebagian jatah atau gagal, dilanjutkan pada penyimpanan berikutnya.
+  for (const x of buang.slice(0, jatah)) await buangFoto(env, kirim, x.id);
 }
-const SQL_FOTO_SISA = `SELECT b.id FROM berkas b LEFT JOIN items i ON i.coll = b.coll AND i.uid = b.uid
-  WHERE i.uid IS NULL OR i.deleted = 1 OR instr(i.data, 'drive:' || b.id) = 0 ORDER BY RANDOM() LIMIT ?`;
+/* Saat catatan berubah, hanya foto milik catatan itu yang diperiksa; yang tidak dipakai lagi masuk antrean "sampah" */
+const SQL_TANDAI = `INSERT OR IGNORE INTO sampah (id) SELECT b.id FROM json_each(?1) j CROSS JOIN berkas b ON b.coll = json_extract(j.value, '$[0]') AND b.uid = json_extract(j.value, '$[1]')
+  CROSS JOIN items i ON i.coll = b.coll AND i.uid = b.uid WHERE i.deleted = 1 OR instr(i.data, 'drive:' || b.id) = 0`;
+const SQL_BUANG = `SELECT s.id FROM sampah s CROSS JOIN berkas b ON b.id = s.id CROSS JOIN items i ON i.coll = b.coll AND i.uid = b.uid
+  WHERE i.deleted = 1 OR instr(i.data, 'drive:' || b.id) = 0 ORDER BY RANDOM() LIMIT ?`;
 /* Foto hanya dikirim kalau akun ini memang boleh melihat catatan yang memuatnya */
 async function berkas(env, u, url) {
   const id = url.searchParams.get('id') || '', tidak = new Tolak(404, 'Foto tidak ditemukan.');
@@ -352,7 +364,7 @@ async function berkas(env, u, url) {
   const r = await satu(env, 'SELECT coll, uid, ver, seq, deleted, milik, data FROM items WHERE coll = ? AND uid = ?', p.coll, p.uid);
   const s = r && !r.deleted && saring(u, r);
   if (!s || !String(s.data).includes('"drive:' + id + '"')) throw tidak;
-  const j = await skrip(env, { jenis: 'ambil', id });
+  const j = await skrip(await bacaKirim(env), { jenis: 'ambil', id });
   if (!j || !/^image\/(jpeg|webp|png)$/.test(j.mime)) throw new Tolak(502, 'Foto belum bisa diambil. Coba lagi.');
   return balas(200, { ok: true, data: 'data:' + j.mime + ';base64,' + j.data });
 }
