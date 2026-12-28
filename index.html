@@ -19575,7 +19575,8 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
   #kc .kc-hasil span{flex:1;min-width:0;font-size:12.5px;line-height:1.35;}
   #kc .kc-hasil small{display:block;color:#1F9D77;font-size:12px;}
   #kc .kc-hasil i{flex:none;font-style:normal;background:#1F9D77;color:#fff;border-radius:100px;padding:6px 12px;font-size:12px;}
-  #kc .kc-aksi{display:flex;justify-content:center;padding:8px 12px 16px;}@media(min-width:769px){
+  #kc #kc-senter[aria-pressed="true"]{background:#FFD54A;color:#2B2100;}
+  #kc .kc-aksi{display:flex;gap:10px;justify-content:center;padding:8px 12px 16px;}@media(min-width:769px){
   #kc.buka{align-items:center;}
   #kc.buka>*{width:100%;max-width:560px;box-sizing:border-box;}
   #kc .kc-bingkai{width:auto;height:72%;max-width:80%;}
@@ -19757,21 +19758,22 @@ window.MataBarang = (function(){
     kc.innerHTML = '<div class="kc-atas"><button type="button" id="kc-tutup">\u2715 Tutup</button><b>Kamera Kasir</b><button type="button" id="kc-balik">\u21BB Balik</button></div>' +
       '<div class="kc-layar"><video id="kc-video" playsinline muted autoplay></video><div class="kc-bingkai"></div></div>' +
       '<p class="kc-pesan" id="kc-pesan" role="status"></p><div class="kc-hasil" id="kc-hasil"></div>' +
-      '<div class="kc-aksi"><button type="button" id="kc-galeri">Pilih dari galeri</button><input type="file" id="kc-file" accept="image/*" hidden></div>';    document.body.appendChild(kc);
+      '<div class="kc-aksi"><button type="button" id="kc-senter" aria-pressed="false">\uD83D\uDD26 Senter</button><button type="button" id="kc-galeri">Pilih dari galeri</button><input type="file" id="kc-file" accept="image/*" hidden></div>';    document.body.appendChild(kc);
     var video = $('kc-video'), pesan = function(x){ $('kc-pesan').textContent = x; };
     var stream = null, arah = 'environment', timer = null, sesi = 0, detektor = null;
 
     var PETUNJUK = 'Arahkan barcode, gambar, atau tulisan kemasan ke dalam kotak.', calon = '', tampil = '', gagalBaca = 0, acuan = {};
     function petunjuk(){ pesan(PETUNJUK); }
     function kosongkanHasil(){ cekGambar = Date.now(); calon = ''; tampil = ''; gagalBaca = 0; bacaan = []; giliran = 0; mulaiCari = Date.now(); $('kc-hasil').innerHTML = ''; }
-    function matikan(){ sesi++; kosongkanHasil(); clearTimeout(timer); if(stream) stream.getTracks().forEach(function(x){ x.stop(); }); stream = null; video.srcObject = null; }
+    function matikan(){ sesi++; kosongkanHasil(); clearTimeout(timer); if(stream) stream.getTracks().forEach(function(x){ x.stop(); }); stream = null; video.srcObject = null; tandaSenter(false); }
+    function tandaSenter(on){ $('kc-senter').setAttribute('aria-pressed', on ? 'true' : 'false'); }
     function nyalakan(){
       matikan(); var s = sesi;
       if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ pesan('Kamera tidak tersedia di browser ini. Pilih foto dari galeri.'); return; }
       pesan('Menyalakan kamera...');
       navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:arah }, width:{ ideal:1280 }, height:{ ideal:720 } }, audio:false }).then(function(m){
         if(s !== sesi){ m.getTracks().forEach(function(x){ x.stop(); }); return; }
-        stream = m; video.srcObject = m; video.classList.toggle('cermin', arah === 'user');
+        stream = m; video.srcObject = m; video.classList.toggle('cermin', arah === 'user'); $('kc-senter').style.display = arah === 'user' ? 'none' : '';
         var p = video.play(); if(p && p.catch) p.catch(function(){});
         petunjuk(); pindai(s);
       }).catch(function(){ if(s === sesi) pesan('Kamera tidak bisa dibuka. Izinkan akses kamera, atau pilih foto dari galeri.'); });
@@ -19791,7 +19793,7 @@ window.MataBarang = (function(){
       var Z = window.ZXing, petunjukZ = new Map([[Z.DecodeHintType.TRY_HARDER, true]]), pembaca = new Z.MultiFormatReader();
       var c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently:true });
       return { detect:function(src){
-        var w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight;
+        var w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
         var k = Math.min(1, 800 / Math.max(w, h)); c.width = Math.round(w*k); c.height = Math.round(h*k);
         g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(src, 0, 0, c.width, c.height);
         var p = g.getImageData(0,0,c.width,c.height).data, abu = new Uint8ClampedArray(c.width*c.height);
@@ -19816,7 +19818,21 @@ window.MataBarang = (function(){
       siapBaca = bawaan.then(function(x){ return x || muatZxing().then(pembacaZxing); }).then(function(x){ detektor = x; }).catch(function(){ siapBaca = null; });
       return siapBaca;
     }
-    function bacaKode(src){ return detektor ? detektor.detect(src).then(function(h){ return h.length ? String(h[0].rawValue) : ''; }).catch(function(){ return ''; }) : Promise.resolve(''); }
+    function sekali(src){ return detektor.detect(src).then(function(h){ return h.length ? String(h[0].rawValue) : ''; }).catch(function(){ return ''; }); }
+    /* Barang miring: kalau posisi lurus tidak terbaca, gambarnya diputar dulu. Kamera mencoba 2 sudut tiap putaran, foto galeri semua sudut. */
+    var SUDUT = [45, -45, 90, 22, -22, 67, -67], keSudut = 0, miring = document.createElement('canvas'), mg = miring.getContext('2d', { willReadFrequently:true });
+    function diputar(src, derajat){
+      var w = src.videoWidth || src.naturalWidth, h = src.videoHeight || src.naturalHeight, sisi = Math.min(w, h, 720), k = sisi / Math.min(w, h);
+      miring.width = miring.height = sisi; mg.fillStyle = '#fff'; mg.fillRect(0, 0, sisi, sisi);
+      mg.translate(sisi/2, sisi/2); mg.rotate(derajat * Math.PI / 180); mg.drawImage(src, -w*k/2, -h*k/2, w*k, h*k); mg.setTransform(1, 0, 0, 1, 0, 0);
+      return miring;
+    }
+    function bacaKode(src, semuaSudut){
+      if(!detektor) return Promise.resolve('');
+      var sisa = semuaSudut ? SUDUT.length : 2;
+      function coba(){ return sisa-- > 0 ? sekali(diputar(src, SUDUT[keSudut++ % SUDUT.length])).then(function(k){ return k || coba(); }) : ''; }
+      return sekali(src).then(function(k){ return k || coba(); });
+    }
     /* Satu alur otomatis: kode QR/barcode dulu; kalau tidak ada (atau tidak terdaftar) barang dicari lewat gambarnya */
     var cekGambar = 0;
     function pindai(s){
@@ -19958,6 +19974,14 @@ window.MataBarang = (function(){
     }
     window.kcBukaUntuk = buka;
     t.onclick = function(){ $('pos-scan-input').blur(); buka(null, 'Kamera Kasir'); };
+    /* Senter: lampu HP mati sendiri begitu kamera ditutup */
+    $('kc-senter').onclick = function(){
+      var jalur = stream && stream.getVideoTracks()[0], on = this.getAttribute('aria-pressed') !== 'true';
+      if(!jalur) return;
+      var bisa = jalur.getCapabilities ? jalur.getCapabilities() : null;
+      if(bisa && !('torch' in bisa)){ showToast('Senter tidak didukung kamera di HP ini.'); return; }
+      jalur.applyConstraints({ advanced:[{ torch:on }] }).then(function(){ if(stream && stream.getVideoTracks()[0] === jalur) tandaSenter(on); }).catch(function(){ showToast('Senter tidak bisa dinyalakan di HP ini.'); });
+    };
     $('kc-tutup').onclick = tutup;
     $('kc-balik').onclick = function(){ arah = arah === 'environment' ? 'user' : 'environment'; nyalakan(); };
     $('kc-galeri').onclick = function(){ $('kc-file').click(); };
@@ -19966,7 +19990,7 @@ window.MataBarang = (function(){
       var u = URL.createObjectURL(f);
       muat(u).then(function(im){
         matikan(); var s = sesi;      // hentikan kamera supaya hasil foto galeri tidak tertimpa
-        return bacaKode(im).then(function(kode){
+        return siapkanPembaca().then(function(){ return bacaKode(im, true); }).then(function(kode){
           if(s !== sesi || (kode && pakaiKode(kode))) return;
           return kenaliFoto(im, s).then(function(hasil){
             if(s !== sesi) return;
@@ -27625,7 +27649,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261225-160709', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
+  var VERSI = '20261228-110418', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); disentuh = true; }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
