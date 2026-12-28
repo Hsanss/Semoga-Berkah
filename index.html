@@ -17640,7 +17640,7 @@ body:not(.giling-aktif) #antrian-toggle-btn{display:none!important}
     var p=panenLog.find(function(x){return x.id===id;}); if(!p||!p.jual||p.jual.lunas) return;
     BuktiForm.minta({judul:'Terima Pembayaran', ket:'Dari '+p.jual.pembeli, jumlah:sisaJual(p.jual), label:'Terima', terima:true},function(r){
       p=panenLog.find(function(x){return x.id===id;}); if(!p||!p.jual) return;
-      var sisa=sisaJual(p.jual); pakaiLunas(p.jual,r); p.jual.lunas=true; p.jual.dibayar=p.jual.total; p.jual.tanggalLunas=_todaySim();
+      var sisa=sisaJual(p.jual); pakaiLunas(p.jual,r); p.jual.dibayarAwal=p.jual.dibayar||0; p.jual.lunas=true; p.jual.dibayar=p.jual.total; p.jual.tanggalLunas=_todaySim();
       tambahLog('Panen','Terima bayar gabah '+id,fmtRp(sisa)+' dari '+p.jual.pembeli); renderPanen(); showToast('✓ Piutang gabah lunas');
     });
   };
@@ -18401,7 +18401,7 @@ html[data-theme="dark"] body.ai-terbuka .ai-top-btn{background:linear-gradient(1
   }
   function jAntrian(k){ return k.antrian.length?'<b>'+k.antrian.length+' pelanggan</b> sedang menunggu giling: '+k.antrian.slice(0,6).map(function(a){return e(a.nama||'-');}).join(', ')+'.':'Tidak ada antrian giling saat ini.'; }
   function ringkasan(k,p){
-    var r=hitung(k,p), poin=[];
+    var r=hitung(k,p), poin=[]; if(k.izin.laba && window.usahaPeriode){ var u=window.usahaPeriode(function(t){return t>=p.dari&&t<=p.sampai;}); r.laba=u.masuk-u.keluar; }
     if(k.izin.giling) poin.push('Giling: <b>'+r.gN+' transaksi</b> ('+angka(r.gKg,1)+' kg) · '+rp(r.gRp));
     if(k.izin.pos) poin.push('Kasir POS: <b>'+r.pN+' transaksi</b> · '+rp(r.pRp));
     if(k.izin.laba) poin.push('Pengeluaran '+rp(r.pgRp)+' · laba bersih <b>'+rp(r.laba)+'</b>');
@@ -18440,7 +18440,7 @@ html[data-theme="dark"] body.ai-terbuka .ai-top-btn{background:linear-gradient(1
   /* Bahan untuk AI: angka yang sudah dihitung aplikasi (bukan isi catatan mentah), tanpa nomor HP, foto, atau data akun */
   function bahanAI(k){
     var h=k.hari, b=[], bersih=function(x){ return String(x==null?'':x).replace(/<[^>]+>/g,'').replace(/\s+/g,' ').slice(0,60); };
-    b.push('Hari ini '+h+'. Semua uang dalam rupiah.');
+    b.push('Hari ini '+h+'. Semua uang dalam rupiah. Laba bersih hanya menghitung uang yang sudah diterima; angka jasa giling mencakup semua transaksi termasuk yang belum dibayar.');
     ['hari ini','kemarin','minggu ini','minggu lalu','bulan ini','bulan lalu'].forEach(function(n){
       var p=periodeDari(n), r=hitung(k,p), u=window.usahaPeriode(function(t){return t>=p.dari&&t<=p.sampai;});
       b.push(n+' ('+p.dari+' s/d '+p.sampai+'): jasa giling '+Math.round(r.gRp)+' ('+r.gN+' transaksi, '+Math.round(r.gKg)+' kg); penjualan kasir '+Math.round(r.pRp)+' ('+r.pN+' transaksi, margin '+Math.round(r.margin)+'); pengeluaran '+Math.round(r.pgRp)+'; laba bersih semua usaha '+Math.round(u.masuk-u.keluar)+' ('+u.usaha.filter(function(x){return x.masuk||x.keluar;}).map(function(x){return x.nama+' '+Math.round(x.masuk-x.keluar);}).join(', ')+')');
@@ -26982,9 +26982,24 @@ window.addEventListener('load', function(){
   function dalamPeriode(t){ return periode === 'semua' || (periode === 'hari' ? String(t) === _todaySim() : String(t).slice(0, 7) === (periode === 'bulan' ? _todaySim().slice(0, 7) : periode)); }
   function lampau(){ return /^\d{4}-/.test(periode); }
   function namaBln(b, pjg){ var n = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'][+b.slice(5, 7) - 1]; return (pjg ? n : n.slice(0, 3)) + ' ' + b.slice(0, 4); }
+  /* laba memakai uang yang sudah diterima: pembayaran awal di tanggal transaksi, cicilan di tanggal dibayar. Potongan sekam dihitung sebagai pembayaran */
+  function petaCicilan(){ var m = {}; riwayatPembayaran.forEach(function(r){ (m[r.id] || (m[r.id] = [])).push(r); }); return m; }
+  function diterima(t, dalam, peta){
+    var total = +t.total || 0, sisa = typeof t.sisa === 'number' ? t.sisa : t.status === 'Piutang' ? total : 0;
+    var masuk = Math.max(0, total - sisa), cicil = 0, hasil = 0;
+    ((t.id && peta[t.id]) || []).forEach(function(r){ var n = Math.min(+r.bayar || 0, masuk - cicil); if(n <= 0) return; cicil += n; if(dalam(r.tanggal)) hasil += n; });
+    return hasil + (dalam(t.tanggal) ? masuk - cicil : 0);
+  }
+  function gabahDiterima(j, tgl, dalam){
+    var total = +j.total || 0, tglJual = j.tanggal || tgl;
+    if(!j.lunas) return dalam(tglJual) ? Math.min(+j.dibayar || 0, total) : 0;
+    if(!j.tanggalLunas) return dalam(tglJual) ? total : 0;
+    var awal = Math.min(+j.dibayarAwal || 0, total);
+    return (dalam(tglJual) ? awal : 0) + (dalam(j.tanggalLunas) ? total - awal : 0);
+  }
   window.usahaPeriode = function(dalam){ return hitung(dalam); };   /* dipakai juga oleh Tanya AI supaya angkanya sama */
   function hitung(uji){
-    var dalam = uji || dalamPeriode;
+    var dalam = uji || dalamPeriode, peta = petaCicilan();
     var gl = semuaTransaksiGiling.filter(function(t){ return dalam(t.tanggal); });
     var pos = _posNet().filter(function(t){ return dalam(t.tanggal); });
     var omzet = jml(pos, function(t){ return t.total; });
@@ -26994,19 +27009,21 @@ window.addEventListener('load', function(){
     pos.forEach(function(t){ var p = (t.items || []).filter(function(i){ return i.digital; }); if(p.length < (t.items || []).length || !p.length) trxToko++; if(!p.length) return; dg.n += p.length; dg.masuk += jml(p, function(i){ return i.subtotal; }) * (t.subtotal > 0 ? t.total / t.subtotal : 1); dg.modal += jml(p, function(i){ return i.hpp * i.qty; }); });
     dg.masuk = Math.round(dg.masuk); omzet -= dg.masuk; hpp -= dg.modal;
     var jual = [].concat(sekamHalusLog, sekamKasarLog, berasLog).filter(function(l){ return l.tipe === 'Jual' && dalam(l.tanggal); });
-    var modalJual = jml(jual, function(l){ return l.cogs; }) + jml(berasLog, function(l){ return l.tipe === 'Beli' && dalam(l.tanggal) ? l.total : 0; });
+    var masukJual = 0, modalSekam = 0;
+    [].concat(sekamHalusLog, sekamKasarLog, berasLog).forEach(function(l){ if(l.tipe !== 'Jual') return; var n = diterima(l, dalam, peta); if(!n) return; masukJual += n; modalSekam += l.total > 0 ? (l.cogs || 0) * n / l.total : 0; });
+    var modalJual = modalSekam + jml(berasLog, function(l){ return l.tipe === 'Beli' && dalam(l.tanggal) ? l.total : 0; });
     var tr = window.ringkasAlat('traktor', dalam), gr = window.ringkasAlat('grandong', dalam);
     var gabah = panenLog.filter(function(p){ return p.jual && dalam(p.jual.tanggal || p.tanggal); });
     var pg = semuaPengeluaran.filter(function(x){ return dalam(x.tanggal); });
     var biayaSawah = jml(pg, function(x){ return x.kategori === 'Panen' ? x.nominal : 0; }), ops = jml(pg, function(x){ return x.kategori === 'Panen' ? 0 : x.nominal; });
     var usaha = [
-      { ik:'\uD83C\uDF3E', nama:'Jasa giling', ke:'riwayat', ket:gl.length + ' transaksi \u00b7 ' + kg(jml(gl, function(t){ return t.kg; })), masuk:jml(gl, function(t){ return t.total; }), keluar:0 },
+      { ik:'\uD83C\uDF3E', nama:'Jasa giling', ke:'riwayat', ket:gl.length + ' transaksi \u00b7 ' + kg(jml(gl, function(t){ return t.kg; })), masuk:jml(semuaTransaksiGiling, function(t){ return diterima(t, dalam, peta); }), keluar:0 },
       { ik:'\uD83D\uDED2', nama:'Kasir', ke:'riwayatpos', ket:trxToko + ' transaksi \u00b7 modal ' + pendek(hpp), masuk:omzet, keluar:hpp },
       { ik:'\u26A1', nama:'PPOB', ke:'pulsa', ket:dg.n + ' terjual \u00b7 modal ' + pendek(dg.modal), masuk:dg.masuk, keluar:dg.modal },
-      { ik:'\uD83C\uDF5A', nama:'Sekam & beras', ke:'riwayathasil', ket:jual.length + ' penjualan \u00b7 modal ' + pendek(modalJual), masuk:jml(jual, function(l){ return l.total; }), keluar:modalJual },
+      { ik:'\uD83C\uDF5A', nama:'Sekam & beras', ke:'riwayathasil', ket:jual.length + ' penjualan \u00b7 modal ' + pendek(modalJual), masuk:masukJual, keluar:modalJual },
       { ik:'\uD83D\uDE9C', nama:'Traktor', ke:'traktor', alat:'traktor', ket:tr.sawah + ' sawah \u00b7 upah & biaya ' + pendek(tr.upah + tr.biaya), masuk:tr.masuk, keluar:tr.upah + tr.biaya },
       { ik:'\uD83D\uDE9B', nama:'Grandong', ke:'traktor', alat:'grandong', ket:gr.sawah + ' sawah \u00b7 upah & biaya ' + pendek(gr.upah + gr.biaya), masuk:gr.masuk, keluar:gr.upah + gr.biaya },
-      { ik:'\uD83C\uDF31', nama:'Sawah sendiri', ke:'musim', ket:(uji || lampau() ? gabah.length + ' jual gabah' : musimTanam.filter(function(m){ return m.status !== 'selesai'; }).length + ' aktif') + ' \u00b7 biaya ' + pendek(biayaSawah), masuk:jml(gabah, function(p){ return p.jual.total; }), keluar:biayaSawah },
+      { ik:'\uD83C\uDF31', nama:'Sawah sendiri', ke:'musim', ket:(uji || lampau() ? gabah.length + ' jual gabah' : musimTanam.filter(function(m){ return m.status !== 'selesai'; }).length + ' aktif') + ' \u00b7 biaya ' + pendek(biayaSawah), masuk:jml(panenLog, function(p){ return p.jual ? gabahDiterima(p.jual, p.tanggal, dalam) : 0; }), keluar:biayaSawah },
       { ik:'\uD83D\uDCB8', nama:'Pengeluaran & gaji', ke:'pengeluaran', ket:(pg.length - pg.filter(function(x){ return x.kategori === 'Panen'; }).length) + ' catatan', masuk:0, keluar:ops }
     ];
     var piutang = jml(_semuaTagihan(), function(t){ return t.sisa; }) + jml(panenLog, function(p){ return p.jual && !p.jual.lunas ? Math.max(0, p.jual.total - (p.jual.dibayar || 0)) : 0; });
@@ -27066,7 +27083,7 @@ window.addEventListener('load', function(){
     panel.classList.toggle('dr-ada', !!aktif); if(!aktif) return;
     var h = hitung(), laba = h.masuk - h.keluar;
     var html = '<div class="dr-seg">' + [['hari', 'Hari ini'], ['bulan', 'Bulan ini'], [lampau() ? periode : 'pilih', (lampau() ? namaBln(periode) : 'Bulan lain') + ' \u25BE'], ['semua', 'Semua']].map(function(x){ return '<button type="button" data-periode="' + x[0] + '" class="' + (x[0] === periode ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
-      '<div class="dr-hero' + (laba < 0 ? ' rugi' : '') + '"><small>' + (laba < 0 ? 'Rugi bersih' : 'Laba bersih') + '</small><b>' + rp(laba) + '</b><p><span>Pendapatan kotor<i>' + rp(h.masuk) + '</i></span><span>Modal & biaya<i>' + rp(h.keluar) + '</i></span></p></div>' +
+      '<div class="dr-hero' + (laba < 0 ? ' rugi' : '') + '"><small>' + (laba < 0 ? 'Rugi bersih' : 'Laba bersih') + '</small><b>' + rp(laba) + '</b><p><span>Uang diterima<i>' + rp(h.masuk) + '</i></span><span>Modal & biaya<i>' + rp(h.keluar) + '</i></span></p></div>' +
       (lampau() ? '' : kartuSaran()) +
       '<div class="dr-kartu">' + h.usaha.map(function(u){ var n = u.masuk - u.keluar; return '<button type="button" class="dr-baris" data-ke="' + u.ke + '"' + (u.alat ? ' data-alat="' + u.alat + '"' : '') + '><em>' + u.ik + '</em><span><b>' + u.nama + '</b><small>' + u.ket + '</small></span><i class="' + (n < 0 ? 'dr-min' : '') + '">' + rp(n) + (u.masuk ? '<small>masuk ' + pendek(u.masuk) + '</small>' : '') + '</i></button>'; }).join('') + '</div>' +
       (lampau() ? '<div class="dr-judul">Tagihan & stok saat ini</div>' : '') + ubin(h.tagih) + ubin(h.stok) + karyawan() +
@@ -27079,6 +27096,7 @@ window.addEventListener('load', function(){
   function daftarBulan(){
     var ada = {}, kini = _todaySim().slice(0, 7);
     [semuaTransaksiGiling, semuaTransaksiPOS, sekamHalusLog, sekamKasarLog, berasLog, semuaPengeluaran, panenLog, alatKas].forEach(function(a){ a.forEach(function(x){ ada[String(x.tanggal).slice(0, 7)] = 1; if(x.jual && x.jual.tanggal) ada[String(x.jual.tanggal).slice(0, 7)] = 1; }); });
+    riwayatPembayaran.forEach(function(r){ ada[String(r.tanggal).slice(0, 7)] = 1; }); panenLog.forEach(function(x){ if(x.jual && x.jual.tanggalLunas) ada[String(x.jual.tanggalLunas).slice(0, 7)] = 1; });
     alatKerja.forEach(function(k){ (k.bayar || []).forEach(function(y){ ada[String(y.tanggal).slice(0, 7)] = 1; }); });
     ada[kini] = 1;
     return Object.keys(ada).filter(function(x){ return /^\d{4}-\d\d$/.test(x) && x <= kini; }).sort().reverse();
@@ -27119,7 +27137,7 @@ window.addEventListener('load', function(){
     var y = 340; tulis('Usaha', M, y, 22, true, '#4c665d'); tulis('Masuk', 510, y, 22, true, '#4c665d', true); tulis('Modal & biaya', 730, y, 22, true, '#4c665d', true); tulis('Laba', L - M, y, 22, true, '#4c665d', true); garis(y + 18);
     u.forEach(function(x){ y += 66; var s = x.masuk - x.keluar; tulis(x.nama, M, y, 24, true); tulis(rp(x.masuk), 510, y, 22, false, '', true); tulis(rp(x.keluar), 730, y, 22, false, '', true); tulis(rp(s), L - M, y, 22, true, s < 0 ? '#a32f27' : '', true); garis(y + 26); });
     y += 72; tulis('Total', M, y, 24, true); tulis(rp(h.masuk), 510, y, 22, true, '', true); tulis(rp(h.keluar), 730, y, 22, true, '', true); tulis(rp(laba), L - M, y, 22, true, laba < 0 ? '#a32f27' : '#12735a', true);
-    tulis('Dihitung sama dengan Dashboard. Giling dihitung penuh walau belum lunas; traktor dan', M, y + 70, 19, false, '#6b8078'); tulis('grandong dihitung setelah uangnya diterima.', M, y + 98, 19, false, '#6b8078');
+    tulis('Dihitung sama dengan Dashboard: hanya uang yang sudah diterima di bulan ini.', M, y + 70, 19, false, '#6b8078'); tulis('Yang belum dibayar pelanggan ada di menu Piutang.', M, y + 98, 19, false, '#6b8078');
     var file = new File([pbPdfDariKanvas(c)], 'laba-' + b + '.pdf', { type:'application/pdf' }); window.__labaPdf = file;
     function simpan(){ var a = document.createElement('a'), t = URL.createObjectURL(file); a.href = t; a.download = file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(t); }, 4000); }
     var o = document.createElement('div'); o.id = 'sw-nota-tanam'; o.className = 'open';
@@ -28133,7 +28151,7 @@ window.addEventListener('load', function(){
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261228-133343', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
+  var VERSI = '20261228-145219', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); disentuh = true; }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
