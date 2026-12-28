@@ -8,6 +8,8 @@
   "vars": { "HALAMAN": "https://hsanss.github.io/Semoga-Berkah/" },
   // Database dibuat otomatis oleh Cloudflare saat pemasangan pertama
   "d1_databases": [{ "binding": "DB", "database_name": "semoga-berkah-data" }],
+  // Asisten AI: Cloudflare Workers AI (jatah gratis harian)
+  "ai": { "binding": "AI" },
   "durable_objects": {
     "bindings": [{ "name": "KABAR", "class_name": "Kabar" }]
   },
