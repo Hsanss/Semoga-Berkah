@@ -21,7 +21,7 @@ const TULIS_COLL = {
   semuaTransaksiPOS: ['pos', 'riwayatpos'], holdList: ['pos'], riwayatShift: ['pos', 'riwayatpos', 'riwayatshift'],
   riwayatOpname: ['opname'], masterSupplier: ['supplier'], riwayatPembelian: ['pembelian', 'utangsupplier'],
   semuaTransaksiGiling: ['giling', 'riwayat', 'piutang'], riwayatPembayaran: ['piutang'], antrianGiling: ['giling'],
-  karyawanPerHari: ['bagihasil'], semuaPengeluaran: ['pengeluaran', 'prosespanen'],
+  karyawanPerHari: ['bagihasil'], semuaPengeluaran: ['pengeluaran', 'prosespanen', 'pos'], kasLaci: ['pos'],
   sekamHalusLog: ['sekamhalus', 'giling', 'riwayat', 'riwayathasil', 'piutang'],
   sekamKasarLog: ['sekamkasar', 'giling', 'riwayat', 'riwayathasil', 'prosespanen', 'piutang'],
   berasLog: ['beras', 'riwayathasil', 'prosespanen', 'giling', 'riwayat', 'piutang'],
@@ -45,7 +45,7 @@ const TULIS_KV = {
   dataKedaluwarsa: ['masterbarang', 'pembelian'], daftarBelanja: ['pembelian']
 };
 /* catatan yang hanya boleh dihapus Owner */
-const HAPUS_OWNER = new Set(['semuaTransaksiPOS', 'semuaTransaksiGiling', 'riwayatPembayaran', 'riwayatPembelian', 'riwayatShift', 'riwayatOpname', 'absensi', 'pulsaKirim', 'wajahAkun']);
+const HAPUS_OWNER = new Set(['semuaTransaksiPOS', 'semuaTransaksiGiling', 'riwayatPembayaran', 'riwayatPembelian', 'riwayatShift', 'riwayatOpname', 'absensi', 'pulsaKirim', 'kasLaci', 'wajahAkun']);
 /* catatan milik satu akun: selain Owner hanya boleh menulis miliknya sendiri */
 const MILIK_SENDIRI = { absensi: 'username', perangkatAkun: 'username', wajahAkun: 'username', logAktivitas: 'uname' };
 
@@ -243,6 +243,9 @@ async function simpan(env, ctx, u, body) {
     if (dikenal.has(kunci)) throw new Tolak(400, 'Perubahan ganda.');
     dikenal.add(kunci); vers[kunci] = base + 1;
     let data = null, milik = null;
+    // akun Kasir hanya boleh menambah pengeluaran yang diambil dari laci; catatan laci tidak bisa diubah selain oleh Owner
+    if (!owner && o.coll === 'semuaPengeluaran' && !boleh(['pengeluaran', 'prosespanen']) && (base || o.del || !(o.data && o.data.laci))) throw new Tolak(403, 'Akun ini tidak punya izin mengubah pengeluaran.');
+    if (!owner && o.coll === 'kasLaci' && base) throw new Tolak(403, 'Hanya Owner yang bisa mengubah catatan uang laci.');
     if (o.del) {
       if (o.coll === '_kv') throw new Tolak(400, 'Pengaturan tidak bisa dihapus.');
       if (!owner && o.coll === 'logAktivitas') continue;   // catatan aktivitas hanya dirapikan oleh Owner
@@ -469,10 +472,10 @@ async function kirimNota(env, u, req) {
   await batasi(env, 'nota:' + u.username, 40, JAM);
   await batasi(env, 'nota-hari', 80, HARI);   // sisanya untuk kode password dan slip gaji
   const pisah = n => String(n || '').replace(/\D/g, '').replace(/(\d{4})(?=\d)/g, '$1 '), rp = n => 'Rp ' + String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+$)/g, '.');
-  const tagihan = i.digital.jenis !== 'pulsa' && i.digital.jenis !== 'token', total = i.subtotal || i.harga * (i.qty || 1);
+  const ew = i.digital.jenis === 'ewallet', tagihan = i.digital.jenis !== 'pulsa' && i.digital.jenis !== 'token', total = i.subtotal || i.harga * (i.qty || 1);
   const isi = { kunci: kirim.kunci, jenis: 'nota', email, judul: String(i.nama || 'Pulsa'), token: pisah(k.token), baris: [
-    [({ pulsa: 'Nomor HP', pasca: 'Nomor HP', token: 'Nomor meter', bpjs: 'Nomor VA / kartu' })[i.digital.jenis] || 'ID pelanggan', pisah(i.digital.no)],
-    ...(tagihan ? [['Status', 'LUNAS'], ['Tagihan', rp(i.digital.nom)], ['Biaya admin', rp(total - i.digital.nom)]] : []), [tagihan ? 'Total' : 'Harga', rp(total)],
+    [({ pulsa: 'Nomor HP', pasca: 'Nomor HP', ewallet: 'Nomor HP', token: 'Nomor meter', bpjs: 'Nomor BPJS' })[i.digital.jenis] || 'ID pelanggan', pisah(i.digital.no)],
+    ...(tagihan ? [['Status', ew ? 'TERKIRIM' : 'LUNAS'], [ew ? 'Isi saldo' : 'Tagihan', rp(i.digital.nom)], ['Biaya admin', rp(total - i.digital.nom)]] : []), [tagihan ? 'Total' : 'Harga', rp(total)],
     ['Tanggal', String(k.tanggal || '').split('-').reverse().join('-') + ' ' + String(k.jam || '')], ['No. transaksi', String(t.id)]] };
   const j = await fetch(kirim.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(isi) }).then(r => r.json()).catch(() => null);
   if (!j || !j.ok) { console.error('Email nota gagal:', (j && j.error) || 'tidak dijawab'); throw new Tolak(502, 'Pengirim email menolak. Coba lagi.'); }
