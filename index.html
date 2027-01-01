@@ -10733,7 +10733,7 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
         const poolHari = semua.reduce((s,x)=>s + (+x.total || 0), 0) * persen / 100, nTim = timNama.filter(n=>_ikutBH(n)).length;
         const seragam = semua.every(x=>kunciTim(_timTransaksi(x, _ef)) === timHari);
         const kanan = !bhOn || !nTim ? '' : seragam ? fmtRp(Math.round(poolHari / nTim)) + '/orang' : 'tim berbeda';
-        const h = table.insertRow(); h.className = 'rw-hari';
+        const h = table.insertRow(); h.className = 'rw-hari'; h.dataset.tgl = t.tanggal;
         h.innerHTML = '<td colspan="8"><div><b>' + _rwHariTeks(t.tanggal) + '</b><b>' + fmtRp(tampil.reduce((s,x)=>s + (+x.total || 0), 0)) + '</b></div>' +
           '<div><span class="' + (timNama.length ? '' : 'kosong') + '">' + (timNama.length ? escUser(timNama.join(', ')) : 'Belum ada tim giling') + '</span><span class="rw-per">' + kanan + '</span></div></td>';
       }
@@ -13193,8 +13193,9 @@ body:not(.riwayathasil-aktif) #rh-export-wrap,body:not(.riwayathasil-aktif) #rh-
         );
         XLSX.utils.book_append_sheet(wb, ws2, 'Piutang Aktif');
       }
+      const lain = window._sheetRiwayatLain ? _sheetRiwayatLain(wb) : 0;
       _xlsxExport(wb, 'RiwayatGiling');
-      showToast('✓ Export ' + list.length + ' transaksi' + (dari||sampai?' (filter aktif)':''));
+      showToast('✓ Export ' + (list.length + lain) + ' transaksi' + (dari||sampai?' (filter aktif)':''));
     }, {button:btn});
   }
 
@@ -17091,7 +17092,7 @@ html[data-theme="dark"] #gb-kalender[aria-pressed="true"]{background:#17453a}
       if(st.options[0]) st.options[0].textContent='Semua status';
       sp.appendChild(fS); if(fKar) sp.appendChild(fKar); fMe.style.setProperty('display','none','important');
       fSt.innerHTML=''; fSt.appendChild(sb); fSt.appendChild(sp);
-      var teks=function(){ var isi=[st.value,me.value,kar&&kar.value].filter(Boolean); sb.textContent=(isi.length===0?'Semua status':isi.length===1?isi[0]:isi.length+' saringan'); sb.classList.toggle('aktif',isi.length>0); };
+      var teks=function(){ var isi=[st.value,me.value,kar&&kar.value].filter(Boolean); sb.textContent=(isi.length===0?'Semua':isi.length===1?isi[0]:isi.length+' saringan'); sb.classList.toggle('aktif',isi.length>0); };
       sb.addEventListener('click',function(e){ e.stopPropagation(); pop.classList.remove('buka'); sp.classList.toggle('buka'); });
       btn.addEventListener('click',function(){ sp.classList.remove('buka'); });
       sp.addEventListener('click',function(e){ e.stopPropagation(); });
@@ -19587,7 +19588,7 @@ html[data-theme="dark"] body.ai-terbuka .ai-top-btn{background:linear-gradient(1
     if(!owner()) return;
     if(window.innerWidth<=768 && !(history.state&&history.state.ai)) try{ history.pushState({ai:1},''); }catch(x){}   /* tombol kembali HP menutup AI, bukan aplikasi */
     document.body.classList.add('ai-terbuka'); pasLayar(); pasangSuaraAI(); renderSaran();
-    if(!isi().children.length){ var u=user(); tambah('ai','Halo'+(u&&u.nama?', <b>'+e(u.nama)+'</b>':'')+'! Tanya apa saja, soal data usaha ini atau hal lain di luar itu.<span class="ai-catatan">Angka usaha dihitung langsung dari data. Pertanyaan umum dijawab dari pengetahuan AI, bukan dari internet, jadi harga dan berita terbaru perlu dicek lagi.</span>'); }
+    if(!isi().children.length){ tambah('ai','Halo, <b>Sobat Berkah</b>! Tanya apa saja, soal data usaha ini atau hal lain di luar itu.'); }
     setTimeout(function(){ var i=document.getElementById('ai-input'); if(i && window.innerWidth>768) i.focus(); },50);
   };
   window.aiTutup=function(){ stopDengar(); document.body.classList.remove('ai-terbuka'); if(history.state&&history.state.ai) history.back(); };
@@ -20420,6 +20421,13 @@ html[data-theme="dark"] .rw-pop input,html[data-theme="dark"] .rw-pop select{bac
   .rl-aksi button.x{color:var(--red);}
   .rl-aksi button.byr{width:auto;padding:0 6px;font-size:11px;font-weight:700;border-color:transparent;background:var(--accent-soft);color:var(--accent);}
   .rl-row.utang .rp{color:var(--red);}
+  #tabel-riwayat-giling-transaksi tr.rl-gab{display:block!important;padding:0!important;border:0!important;box-shadow:inset 3px 0 0 var(--green)!important;}
+  #tabel-riwayat-giling-transaksi tr.rl-gab:has(.utang){box-shadow:inset 3px 0 0 var(--red)!important;}
+  #tabel-riwayat-giling-transaksi tr.rl-gab>td:nth-child(1){display:block!important;padding:0!important;}
+  .rl-gab .rl-row{padding:4px 0 4px 9px;color:var(--ink);}
+  #rw-total-bawah:has(.rw-tot-lain)>div+div{margin-top:1px;}
+  .rl-sub{display:block;font-size:10.5px;font-weight:400;color:var(--muted);line-height:1.2;overflow:hidden;text-overflow:ellipsis;}
+  .rw-total-bawah .rw-tot-lain b{font-size:12.5px;}
   .rl-kartu :is(input,select){width:100%;box-sizing:border-box;height:38px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;padding:0 10px;}
   .rl-total{display:flex;justify-content:space-between;padding:8px 0 0;font-size:12px;color:var(--muted);}
   .rl-total b{color:var(--ink);font-size:13px;}
@@ -20615,9 +20623,9 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
   }
 
   /* ---------- Riwayat sekam & beras ---------- */
-  var JENIS = { '':'Giling', beli:'Beli sekam halus', jual:'Jual sekam halus', kasar:'Sekam kasar', beras:'Beras' };
+  var JENIS = { '':'Semua', gl:'Giling', beli:'Beli sekam halus', jual:'Jual sekam halus', kasar:'Sekam kasar', beras:'Beras' };
   var PENDEK = { beli:'Beli halus', jual:'Jual halus' };
-  var jenis = '', daftar = [];
+  var jenis = '', daftar = [], hanyaGiling = false, gabung = [];   // jenis kosong = giling, sekam, dan beras jadi satu daftar
   var pakai = function(l){ return l.tipe === 'Dipakai sendiri'; };
   var awal = function(l){ return l.tipe === 'Stok awal' || pakai(l); };   // koreksi Owner: bukan pembelian atau penjualan
   function sumber(){
@@ -20629,9 +20637,77 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
   var pihak = function(l){ return String(l.pihak || l.ket || '—').replace(' (dari giling)', ''); };
   var owner = function(){ return currentUser && currentUser.role === 'Owner'; };
   var gilingDari = function(l){ return l.ref ? semuaTransaksiGiling.filter(function(t){ return t.sekam && t.sekam.ref === l.ref; })[0] : null; };
+  /* Semua: jualan sekam dan beras masuk ke daftar giling, per hari */
+  var jenisDari = function(l){ return sekamHalusLog.indexOf(l) >= 0 ? (l.tipe === 'Jual' || pakai(l) ? 'jual' : 'beli') : sekamKasarLog.indexOf(l) >= 0 ? 'kasar' : 'beras'; };
+  var IKON_EDIT = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>';
+  var IKON_HAPUS = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;margin:auto"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"></path></svg>';
+  var urut = function(l){ return String(l.id || '').replace(/^[A-Z]+-/, ''); };
+  function ambilLain(){
+    if(jenis || hanyaGiling || getVal('rw-karyawan')) return [];
+    var dari = getVal('rw-dari'), sampai = getVal('rw-sampai'), cari = getVal('rw-cari').trim().toLowerCase(), st = getVal('rw-status'), me = getVal('rw-metode');
+    return [].concat(sekamHalusLog, sekamKasarLog, berasLog).filter(function(l){
+      return (l.tipe === 'Jual' || l.tipe === 'Beli') && (!st || (st === 'Lunas' ? !(l.sisa > 0) : l.sisa > 0)) && (!me || l.metode === me) && (!dari || l.tanggal >= dari) && (!sampai || l.tanggal <= sampai) && (!cari || pihak(l).toLowerCase().indexOf(cari) >= 0);
+    }).reverse().sort(function(a, b){ return b.tanggal.localeCompare(a.tanggal) || urut(b).localeCompare(urut(a)); });
+  }
+  var KELOMPOK = [['Jual sekam halus','jual','Jual'],['Jual sekam kasar','kasar','Jual'],['Jual beras','beras','Jual'],['Beli sekam halus','beli','Beli'],['Beli beras','beras','Beli']];
+  function gabungRiwayat(){
+    if(_tersembunyi('panel-riwayat')) return;
+    var table = $('tabel-riwayat-giling-transaksi'), kosong = $('giling-empty-note'), kaki = $('rw-total-bawah'), tombol = document.querySelector('.rw-saring');
+    if(hanyaGiling && tombol) setTimeout(function(){ if(!hanyaGiling) return; var x = getVal('rw-status') || getVal('rw-karyawan'); tombol.textContent = 'Giling' + (x ? ' · ' + x : ''); tombol.classList.add('aktif'); }, 0);
+    gabung = ambilLain();
+    if(!hanyaGiling && !getVal('rw-karyawan')) kosong.textContent = kosong.textContent.replace('Transaksi yang disimpan dari menu Jasa Giling akan', 'Giling, sekam, dan beras akan').replace('transaksi giling', 'transaksi');
+    if(!gabung.length) return;
+    table.style.display = 'table'; kosong.style.display = 'none';
+    var tb = table.tBodies[table.tBodies.length - 1], jum = function(ls, k){ return ls.reduce(function(s, l){ return s + (Number(l[k]) || 0); }, 0); };
+    var hari = {}; gabung.forEach(function(l, i){ (hari[l.tanggal] = hari[l.tanggal] || []).push(i); });
+    Object.keys(hari).sort().reverse().forEach(function(tgl){
+      var jual = jum(hari[tgl].map(function(i){ return gabung[i]; }).filter(function(l){ return l.tipe === 'Jual'; }), 'total');
+      var kepala = [].slice.call(table.querySelectorAll('tr.rw-hari')), h = kepala.filter(function(x){ return x.dataset.tgl === tgl; })[0], sesudah;
+      if(h){
+        var g = semuaNilaiGiling(tgl), angkaB = h.querySelector('td>div>b:last-child'); angkaB.textContent = fmtRp(g + jual);
+        sesudah = kepala[kepala.indexOf(h) + 1] || null;
+      } else {
+        sesudah = kepala.filter(function(x){ return x.dataset.tgl < tgl; })[0] || null;
+        h = document.createElement('tr'); h.className = 'rw-hari'; h.dataset.tgl = tgl;
+        h.innerHTML = '<td colspan="8"><div><b>' + _rwHariTeks(tgl) + '</b><b>' + fmtRp(jual) + '</b></div></td>';
+        tb.insertBefore(h, sesudah);
+      }
+      hari[tgl].forEach(function(i){
+        var l = gabung[i], j = jenisDari(l), utang = l.sisa > 0, beli = l.tipe === 'Beli', r = document.createElement('tr');
+        r.className = 'rl-gab';
+        r.innerHTML = '<td colspan="8"><div class="rl-row' + (utang ? ' utang' : '') + '"><span class="n">' + escUser(pihak(l)) + '<small class="rl-sub">' + (beli ? 'Beli ' : 'Jual ') + (j === 'beras' ? 'beras' : j === 'kasar' ? 'sekam kasar' : 'sekam halus') + '</small></span><span class="k">' + teksJumlah(l) + '</span><span class="rp">' + (beli ? '\u2212' : '') + fmtRp(l.total) + '</span><span class="rl-aksi">' +
+          (utang ? '<button type="button" class="byr" data-a="bayar" data-i="' + i + '" title="' + l.status + ', sisa ' + fmtRp(l.sisa) + '">Bayar</button>' : '') +
+          BuktiForm.ikonTagihan(l) + '<button type="button" data-a="cetak" data-i="' + i + '" title="Cetak" aria-label="Cetak">🖨</button>' +
+          (owner() ? '<button type="button" data-a="edit" data-i="' + i + '" title="Edit" aria-label="Edit">' + IKON_EDIT + '</button><button type="button" class="x" data-a="hapus" data-i="' + i + '" title="Hapus" aria-label="Hapus">' + IKON_HAPUS + '</button>' : '') + '</span></div></td>';
+        tb.insertBefore(r, sesudah);
+      });
+    });
+    if(!kaki) return;
+    var awalKaki = kaki.querySelector('div>span'); if(awalKaki) awalKaki.textContent = awalKaki.textContent.replace(/^Total /, 'Giling · ');
+    var rincian = KELOMPOK.map(function(k){
+      var ls = gabung.filter(function(l){ return l.tipe === k[2] && jenisDari(l) === k[1] && !(k[1] === 'beli' && gilingDari(l)); });   // sekam dari giling sudah dihitung di baris giling
+      return ls.length ? '<div class="rw-tot-lain"><span>' + k[0] + ' · ' + _kgTeks(jum(ls, 'kg')) + ' kg</span><b>' + (k[2] === 'Beli' ? '\u2212' : '') + fmtRp(jum(ls, 'total')) + '</b></div>' : '';
+    }).join('');
+    if(awalKaki) awalKaki.parentNode.insertAdjacentHTML('afterend', rincian); else kaki.innerHTML = rincian;
+    var utangLain = jum(gabung, 'sisa'), brs = kaki.querySelector('.rw-tot-sisa');
+    if(utangLain > 0){
+      var utangGiling = brs ? +brs.querySelector('b').textContent.replace(/\D/g, '') : 0;
+      if(!brs){ kaki.insertAdjacentHTML('beforeend', '<div class="rw-tot-sisa"><span>Belum dibayar</span><b></b></div>'); brs = kaki.querySelector('.rw-tot-sisa'); }
+      brs.querySelector('b').textContent = fmtRp(utangGiling + utangLain);
+    }
+  }
+  function semuaNilaiGiling(tgl){   // giling hari itu yang lolos saringan
+    var cari = getVal('rw-cari').trim().toLowerCase(), st = getVal('rw-status'), me = getVal('rw-metode');
+    return semuaTransaksiGiling.filter(function(t){ return t.tanggal === tgl && (!cari || t.nama.toLowerCase().indexOf(cari) >= 0) && (!st || t.status === st) && (!me || t.metode === me); }).reduce(function(s, t){ return s + (+t.total || 0); }, 0);
+  }
+  window._sheetRiwayatLain = function(wb){   // ekspor Semua: sekam dan beras jadi lembar sendiri
+    var ls = ambilLain();
+    if(ls.length) XLSX.utils.book_append_sheet(wb, _buatWs(['No.Transaksi','Tanggal','Jenis','Nama','Kg','Total (Rp)','Dibayar (Rp)','Sisa (Rp)','Metode','Status'], ls.map(function(l){ var j = jenisDari(l); return [l.id || '', l.tanggal, l.tipe + ' ' + (j === 'beras' ? 'beras' : j === 'kasar' ? 'sekam kasar' : 'sekam halus'), pihak(l), l.kg, l.total || 0, typeof l.sisa === 'number' ? l.dibayar || 0 : l.total || 0, l.sisa || 0, l.metode || '', l.status || 'Lunas']; })), 'Sekam & Beras');
+    return ls.length;
+  };
   function gambarRiwayat(){
     var panel = $('panel-riwayat'), wadah = $('rw-lain'); if(!wadah) return;
-    if(!jenis){ panel.removeAttribute('data-jenis'); return; }
+    if(!jenis){ panel.removeAttribute('data-jenis'); gabungRiwayat(); return; }
     panel.setAttribute('data-jenis', jenis);
     setTimeout(function(){ var t = document.querySelector('.rw-saring'), x = getVal('rw-status'); if(t && jenis){ t.textContent = (PENDEK[jenis] || JENIS[jenis]) + (x ? ' · ' + x : ''); t.classList.add('aktif'); } }, 0);
     setTimeout(function(){ var atas = wadah.getBoundingClientRect().top + window.scrollY; wadah.style.minHeight = Math.max(200, window.innerHeight - atas - 14) + 'px'; }, 0);
@@ -20663,7 +20739,7 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
   }
 
   function cetak(l){   // struk tampil di layar; dari situ bisa dicetak
-    var g = jenis === 'beli' && gilingDari(l);
+    var g = jenisDari(l) === 'beli' && gilingDari(l);
     if(g){ bukaStrukDariRiwayat(g.id); return; }
     var harga = l.harga || (l.kg ? l.total / l.kg : 0), ada = typeof l.sisa === 'number';
     tampilStruk(ada ? l : { id:l.id || '—', tanggal:l.tanggal, nama:pihak(l), kg:l.kg, harga:harga, total:l.total, metode:l.metode || 'Tunai', status:'Lunas', dibayar:l.total, sisa:0, terima:0, kasir:l.kasir || '—', satuan:l.satuan, jumlah:l.jumlah, hargaSatuan:l.hargaSatuan }, namaBarang(l), l.tipe);
@@ -20693,10 +20769,10 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
   }
   function hapus(l){
     if(awal(l)){ hapusStokAwal(jenis === 'beras' ? 'br' : 'sh', l.ref); return; }
-    var g = jenis === 'beli' && gilingDari(l);
+    var g = jenisDari(l) === 'beli' && gilingDari(l);
     if(g){ hapusBeli(l, g); return; }
     if(cicilan(l) > 0){ alert('Transaksi ini punya riwayat pembayaran cicilan; tidak bisa dihapus.'); return; }
-    bukaConfirmModal('Hapus ' + JENIS[jenis].toLowerCase() + ' ' + pihak(l) + ' ' + _kgTeks(l.kg) + ' kg (' + fmtRp(l.total) + ')? Stok dikembalikan.', function(){
+    bukaConfirmModal('Hapus ' + JENIS[jenisDari(l)].toLowerCase() + ' ' + pihak(l) + ' ' + _kgTeks(l.kg) + ' kg (' + fmtRp(l.total) + ')? Stok dikembalikan.', function(){
       if(!ubahStok(l, -l.kg)){ alert('Tidak bisa dihapus: stoknya sudah terpakai.'); return; }
       if(sekamHalusLog.indexOf(l) >= 0) sekamHalusLog = sekamHalusLog.filter(function(x){ return x !== l; });
       else if(sekamKasarLog.indexOf(l) >= 0) sekamKasarLog = sekamKasarLog.filter(function(x){ return x !== l; });
@@ -20708,7 +20784,7 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
   var sedang = null;
   function gantiStatus(){ $('rl-dibayar-f').style.display = sedang && typeof sedang.sisa === 'number' && $('rl-status').value === 'Kurang Bayar' ? '' : 'none'; }
   function edit(l){
-    var g = jenis === 'beli' && gilingDari(l);
+    var g = jenisDari(l) === 'beli' && gilingDari(l);
     if(g){ openEditModal(g.id); return; }
     sedang = l; $('rl-nama').value = pihak(l); $('rl-tgl').value = l.tanggal; $('rl-kg').value = String(l.kg).replace('.', ',');
     var ada = typeof l.sisa === 'number'; $('rl-bayar').style.display = ada ? 'flex' : 'none';
@@ -20750,11 +20826,13 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
     $('rl-batal').onclick = function(){ m.classList.remove('open'); };
     $('rl-simpan').onclick = simpanEdit;
     $('rl-status').onchange = gantiStatus;
-    wadah.addEventListener('click', function(e){
+    var ketuk = function(ambil){ return function(e){
       var b = e.target.closest('button[data-a]'); if(!b) return;
-      var l = daftar[+b.dataset.i]; if(!l) return;
+      var l = ambil()[+b.dataset.i]; if(!l) return;
       if(b.dataset.a === 'cetak') cetak(l); else if(b.dataset.a === 'bayar') openBayarModal(l.id); else if(!owner()) return; else if(b.dataset.a === 'edit') edit(l); else hapus(l);
-    });
+    }; };
+    wadah.addEventListener('click', ketuk(function(){ return daftar; }));
+    $('tabel-riwayat-giling-transaksi').addEventListener('click', function(e){ if(e.target.closest('tr.rl-gab')) ketuk(function(){ return gabung; })(e); });
 
     var f = document.createElement('div'); f.className = 'field';
     f.innerHTML = '<label>Riwayat</label><select id="rw-jenis">' + Object.keys(JENIS).map(function(k){ return '<option value="' + k + '">' + JENIS[k] + '</option>'; }).join('') + '</select>';
@@ -20762,16 +20840,16 @@ if(!bolehAkses({ sh:'shk_jual', sk:'skk_jual', br:'beras_catat' }[mode])){ showT
     var lain = [$('rw-status').closest('.field'), $('rw-karyawan-field')], tombol = sp.parentNode.querySelector('.rw-saring');
     function pilih(v){
       sp.classList.remove('buka');
-      jenis = v; $('rw-jenis').value = v;
-      if(v){ $('rw-status').value = ''; $('rw-karyawan').value = ''; }
-      lain.forEach(function(x, i){ if(x) x.classList.toggle('nb-sembunyi', i === 0 ? v === 'beli' : !!v); });   // status bayar juga berlaku untuk jualan
+      hanyaGiling = v === 'gl'; jenis = hanyaGiling ? '' : v; $('rw-jenis').value = v;
+      if(jenis){ $('rw-status').value = ''; $('rw-karyawan').value = ''; }
+      lain.forEach(function(x, i){ if(x) x.classList.toggle('nb-sembunyi', i === 0 ? v === 'beli' : !!jenis); });   // status bayar juga berlaku untuk jualan
       renderRiwayatTable();
       if(v){ tombol.textContent = PENDEK[v] || JENIS[v]; tombol.classList.add('aktif'); }
-      else { tombol.textContent = 'Semua status'; tombol.classList.remove('aktif'); }
+      else { var x = getVal('rw-status') || getVal('rw-karyawan'); tombol.textContent = x || 'Semua'; tombol.classList.toggle('aktif', !!x); }
     }
     $('rw-jenis').addEventListener('change', function(e){ e.stopPropagation(); pilih(this.value); });
     var reset = document.querySelector('#panel-riwayat .filter-grid .btn.secondary, #panel-riwayat .rw-resetbtn');
-    if(reset) reset.addEventListener('click', function(){ if(jenis) pilih(''); }, true);
+    if(reset) reset.addEventListener('click', function(){ if(jenis || hanyaGiling) pilih(''); }, true);
     var ekspor = $('rw-export-wrap');
     if(ekspor) ekspor.addEventListener('click', function(e){
       if(!jenis) return;
@@ -29945,7 +30023,7 @@ html body #toast.toast{display:flex;align-items:center;gap:8px;width:max-content
   /* ---------- versi baru: terpasang sendiri ----------
      Dicek tiap menit. Aplikasi memuat ulang hanya saat aman: tidak disentuh 20 detik, tidak ada jendela terbuka,
      keranjang kosong, tidak ada isian setengah jadi, dan semua data sudah tersimpan di server. */
-  var VERSI = '20261231-132825', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
+  var VERSI = '20270101-104945', versiBaru = '', terakhir = 0, sentuh = Date.now(), disentuh = false, diketik = new Set(), sibuk = false;
   ['pointerdown','keydown','touchmove','wheel'].forEach(function(n){ document.addEventListener(n, function(){ sentuh = Date.now(); disentuh = true; }, { capture:true, passive:true }); });
   document.addEventListener('input', function(e){ sentuh = Date.now(); if(e.isTrusted !== false || window.__uji) diketik.add(e.target); }, true);
   function kelihatan(el){ return el.isConnected && el.getClientRects().length > 0; }
