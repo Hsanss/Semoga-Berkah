@@ -384,7 +384,7 @@ async function berkas(env, u, url) {
 /* ---------- asisten AI (Cloudflare Workers AI, jatah gratis harian) ----------
    Angkanya dihitung aplikasi dan dikirim sebagai DATA; AI hanya menjelaskan. Kalau AI tidak menjawab, aplikasi memakai jawaban hitungannya sendiri. */
 const MODEL_AI = '@cf/google/gemma-4-26b-a4b-it';
-const ATURAN_AI = `Anda asisten usaha "Semoga Berkah": penggilingan padi, minimarket, sawah, dan sewa traktor milik satu orang di Serang, Banten. Jawab pertanyaan apa pun dari pemilik, soal usahanya maupun hal umum di luar itu, dalam bahasa Indonesia yang sederhana dan sopan. Sapa dengan "Kakak", jangan "Bapak" atau "Ibu".
+const ATURAN_AI = `Anda asisten usaha "Semoga Berkah": penggilingan padi, minimarket, sawah, dan sewa traktor milik satu orang di Serang, Banten. Jawab pertanyaan apa pun dari pemilik, soal usahanya maupun hal umum di luar itu, dalam bahasa Indonesia yang sederhana dan sopan. Sapa pemilik dengan "Sobat Berkah" cukup sekali di kalimat pertama, selebihnya pakai "Anda". Jangan pakai "Kakak", "Kak", "Bapak", atau "Ibu", walaupun muncul di obrolan sebelumnya.
 Cara menjawab:
 - Pahami dulu maksud pertanyaannya, termasuk kalau bahasanya santai atau ada salah ketik. Langsung ke isi tanpa salam pembuka.
 - Kalau perlu menghitung, tulis langkahnya berurutan dulu, baru simpulkan hasilnya di akhir. Jangan menulis hasil sebelum dihitung.
@@ -451,7 +451,7 @@ PETUGAS NAKAL ATAU PUNGLI
 - Pengaduan Kota Serang: Inspektorat Kota Serang lewat inspektorat.serangkota.go.id/wbs (simpan nomor tiketnya), aplikasi Rabeg, atau SP4N-LAPOR. Kalau wilayahnya Kabupaten Serang, ke Inspektorat Kabupaten Serang atau SP4N-LAPOR.
 - Satgas Saber Pungli sudah dibubarkan Mei 2025, jangan disarankan.
 - Perlindungan terkuat: NIB, bukti terdaftar, dan nota pembelian tersimpan di toko.`;
-const ATURAN_HUKUM = `Anda asisten hukum usaha kecil untuk pemilik toko dan penggilingan padi "Semoga Berkah" di Serang, Banten. Jawab dalam bahasa Indonesia sederhana, sapa "Kakak", langsung ke isi.
+const ATURAN_HUKUM = `Anda asisten hukum usaha kecil untuk pemilik toko dan penggilingan padi "Semoga Berkah" di Serang, Banten. Jawab dalam bahasa Indonesia sederhana, langsung ke isi. Sapa pemilik dengan "Sobat Berkah" cukup sekali di kalimat pertama, selebihnya pakai "Anda". Jangan pakai "Kakak", "Kak", "Bapak", atau "Ibu", walaupun muncul di obrolan sebelumnya.
 Aturan:
 - Nomor pasal, undang-undang, peraturan, sanksi, dan batas waktu HANYA boleh diambil dari CATATAN HUKUM di bawah, disalin persis. Dilarang menyebut nomor pasal atau peraturan lain dari ingatan.
 - Kalau hal yang ditanya tidak ada di CATATAN, beri penjelasan umum yang hati-hati, tulis "Pasalnya belum bisa saya pastikan", dan arahkan ke peraturan.go.id atau dinas terkait. Jangan bilang "tidak dilarang" atau "pasti boleh".
@@ -486,7 +486,7 @@ const LANGKAH_PETUGAS = `## Langkah 1: saat petugas datang
 3. Hitung barang bersama-sama. Foto, lalu tulis jenis, jumlah, dan nilainya.
 4. Minta berita acara. Harus ada 2 saksi dan ditandatangani penyidik, pemilik, dan saksi (Pasal 122 ayat (2) dan (3)).
 5. Baca sebelum tanda tangan. Kalau isinya tidak benar, tulis keberatan di suratnya. Jangan tanda tangan kertas kosong.
-6. Kalau tetap diambil tanpa surat, jangan melawan fisik. Katakan Kakak keberatan sambil direkam.
+6. Kalau tetap diambil tanpa surat, jangan melawan fisik. Katakan bahwa Anda keberatan sambil direkam.
 
 ## Langkah 3: hari itu juga
 1. Simpan video, foto, nota, dan nama saksi. Kirim salinannya ke HP keluarga.
@@ -514,7 +514,7 @@ const LANGKAH_ROKOK = `## Kalau rokok ilegal terlanjur ada di toko
 2. Jawab jujur. Jangan menyembunyikan barang, berbohong, atau menawarkan uang.
 3. Hitung barang bersama petugas, foto, dan minta salinan surat bukti penindakan atau berita acaranya.
 4. Tunjukkan nota dan kontak sales supaya pemasoknya ikut ditelusuri. Pasal 54 UU Cukai berlaku untuk setiap orang, termasuk distributor.
-5. Baca semua surat sebelum tanda tangan. Kakak boleh minta didampingi LBH atau advokat dulu.
+5. Baca semua surat sebelum tanda tangan. Sobat Berkah boleh minta didampingi LBH atau advokat dulu.
 
 ## Setelah diperiksa
 1. Tanyakan penyelesaian lewat denda resmi. Pelanggaran Pasal 54 atau 56 bisa tidak disidik kalau membayar 3 kali nilai cukai (Pasal 40B ayat (3)). Rokoknya menjadi milik negara (ayat (4)).
@@ -532,11 +532,11 @@ const LANGKAH_KELURAHAN = `## Langkah 1: saat petugas kelurahan datang
 1. Tanyakan: ini retribusi, pajak, atau sumbangan?
 2. Kalau retribusi atau pajak, minta ditunjukkan Perda dan tarifnya. Pungutan daerah harus ditetapkan dalam Perda (Pasal 94 UU 1/2022).
 3. Minta bukti bayar resmi yang ada nama instansi, nomor, dan jumlahnya. Kalau tidak ada, jangan bayar.
-4. Kalau disebut sumbangan, Kakak boleh menolak atau memberi semampunya.
+4. Kalau disebut sumbangan, Sobat Berkah boleh menolak atau memberi semampunya.
 5. Kalau untuk KTP, KK, atau akta, tolak. Pengurusannya tidak boleh dipungut biaya (Pasal 79A UU Administrasi Kependudukan).
 
 ## Langkah 3: kalau mau mengambil barang
-1. Katakan Kakak keberatan. Menyita barang tidak ada dalam daftar tugas lurah (Pasal 25 ayat (3) PP 17/2018).
+1. Katakan bahwa Anda keberatan. Menyita barang tidak ada dalam daftar tugas lurah (Pasal 25 ayat (3) PP 17/2018).
 2. Minta surat perintah dan surat izin ketua pengadilan negeri. Itu wajib ditunjukkan penyidik sebelum menyita (Pasal 122 ayat (1) UU 20/2025).
 3. Hitung dan foto barangnya, panggil tetangga sebagai saksi, dan minta tanda terima tertulis.
 4. Kalau tetap diambil, jangan melawan fisik. Rekam saja.
@@ -544,12 +544,12 @@ const LANGKAH_KELURAHAN = `## Langkah 1: saat petugas kelurahan datang
 ## Langkah 4: lapor, urut dari yang terdekat
 1. Tulis tanggal, jam, nama petugas, jumlah uang, dan simpan rekamannya.
 2. Sampaikan ke lurah. Kalau lurahnya yang bermasalah, ke camat.
-3. Lapor ke Inspektorat Kota Serang lewat inspektorat.serangkota.go.id/wbs dan simpan nomor tiketnya. Kalau warung Kakak di Kabupaten Serang, ke Inspektorat Kabupaten.
+3. Lapor ke Inspektorat Kota Serang lewat inspektorat.serangkota.go.id/wbs dan simpan nomor tiketnya. Kalau warungnya di Kabupaten Serang, ke Inspektorat Kabupaten.
 4. Bisa juga ke lapor.go.id, SMS 1708, atau Ombudsman (ombudsman.go.id).
 5. Kalau dipaksa atau diancam supaya membayar, lapor polisi atau KPK (kpk.go.id) dan minta bantuan LBH.`;
 const HADAPI_PETUGAS = `## Kalau petugas datang atau menyita
 - Minta lihat kartu pengenal dan surat tugas. Untuk menyita, penyidik wajib menunjukkan surat perintah dan surat izin ketua pengadilan negeri (Pasal 122 ayat (1) UU 20/2025).
-- Harus ada 2 saksi dan berita acara, dan salinannya diberikan ke Kakak paling lama 2 hari (Pasal 122 ayat (2) sampai (4)).
+- Harus ada 2 saksi dan berita acara, dan salinannya diberikan ke pemilik paling lama 2 hari (Pasal 122 ayat (2) sampai (4)).
 - Kalau alasannya mendesak, persetujuan pengadilan tetap wajib diminta paling lama 5 hari kerja (Pasal 120). Kalau ditolak, barang dikembalikan paling lama 3 hari (Pasal 121).
 - Kalau penyitaan diduga tidak sah, ajukan praperadilan (Pasal 158 dan 160) dan minta ganti rugi (Pasal 163 ayat (4)). Ganti rugi tidak otomatis, harus diminta.
 - Rekam, hitung, dan foto barang. Jangan bayar tanpa surat resmi dan kuitansi, jangan tanda tangan surat kosong, jangan melawan fisik.
@@ -571,7 +571,7 @@ async function tanyaAI(env, u, req) {
     const rokok = hukum && (SOAL_ROKOK.test(tanya) || ((SOAL_ROKOK.test(String(akhir.q || '')) || dulu.includes('## Kalau rokok ilegal')) && !/\b(lpg|elpiji|gas|beras|timbangan|kedaluwarsa|kadaluarsa|ketengan)\b/i.test(tanya) && !SOAL_KELURAHAN.test(tanya)));
     const lurah = hukum && !rokok && SOAL_KELURAHAN.test(tanya), petugas = hukum && !rokok && (lurah || SOAL_PETUGAS.test(tanya)), minta = /langkah|antisipasi|petugas|razia|sita|datang|ditawari|harus|gimana|bagaimana|terlanjur/i.test(tanya);
     const pandu = rokok ? LANGKAH_ROKOK : lurah ? LANGKAH_KELURAHAN : petugas ? LANGKAH_PETUGAS : HADAPI_PETUGAS, tempel = hukum && (minta || !dulu.includes(pandu.split('\n')[0]));
-    const sistem = hukum ? ATURAN_HUKUM + CATATAN_HUKUM + (rokok ? '\n\nKHUSUS PERTANYAAN INI: topiknya rokok ilegal. Aplikasi menempelkan langkah lengkap (rokok terlanjur ada, petugas datang, denda resmi) di bawah jawaban Anda, jadi jangan menulis langkah itu. Tulis Jawaban singkat yang menjawab tepat pertanyaannya, lalu hanya bagian yang ditanyakan: ciri, dasar hukum dan sanksi, langkah kalau ditawari sales, atau soal distributor.' : petugas ? '\n\nKHUSUS PERTANYAAN INI: aplikasi menempelkan langkah lengkap menghadapi petugas di bawah jawaban Anda. Tulis hanya bagian Jawaban singkat (2 sampai 4 kalimat, sesuai kejadian yang diceritakan) dan Dasar hukum dan pasal yang paling berkaitan (paling banyak 3). Jangan memastikan petugas pasti salah; pakai kalimat "kalau tidak bisa menunjukkan surat atau aturannya, Kakak berhak menolak". Jangan menulis langkah menghadapi petugas.' : '') : ATURAN_AI + '\n\nDATA:\n' + data + tegas;
+    const sistem = hukum ? ATURAN_HUKUM + CATATAN_HUKUM + (rokok ? '\n\nKHUSUS PERTANYAAN INI: topiknya rokok ilegal. Aplikasi menempelkan langkah lengkap (rokok terlanjur ada, petugas datang, denda resmi) di bawah jawaban Anda, jadi jangan menulis langkah itu. Tulis Jawaban singkat yang menjawab tepat pertanyaannya, lalu hanya bagian yang ditanyakan: ciri, dasar hukum dan sanksi, langkah kalau ditawari sales, atau soal distributor.' : petugas ? '\n\nKHUSUS PERTANYAAN INI: aplikasi menempelkan langkah lengkap menghadapi petugas di bawah jawaban Anda. Tulis hanya bagian Jawaban singkat (2 sampai 4 kalimat, sesuai kejadian yang diceritakan) dan Dasar hukum dan pasal yang paling berkaitan (paling banyak 3). Jangan memastikan petugas pasti salah; pakai kalimat "kalau tidak bisa menunjukkan surat atau aturannya, Anda berhak menolak". Jangan menulis langkah menghadapi petugas.' : '') : ATURAN_AI + '\n\nDATA:\n' + data + tegas;
     const r = await env.AI.run(MODEL_AI, { messages: [{ role: 'system', content: sistem }, ...lalu, { role: 'user', content: tanya }], max_tokens: hukum ? 1600 : 1000, temperature: b.usaha || hukum ? 0 : 0.3, chat_template_kwargs: { enable_thinking: false } });
     const jawab = String((r && r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content) || (r && r.response) || '').trim();
     return balas(200, jawab ? Object.assign({ ok: true, jawaban: jawab.slice(0, 7000) + (tempel ? '\n\n' + pandu : '') }, hukum ? { hukum: true, ragu: pasalAsing(jawab, tanya) } : {}) : { ok: true });
